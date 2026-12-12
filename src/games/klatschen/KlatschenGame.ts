@@ -31,6 +31,7 @@ export type KlatschenGameState = {
   selectedTargetIndex: number | null
   openedHeldCardId: string | null
   openedHeldCardOwnerId: string | null
+  usedCardsReviewPending?: boolean
 }
 
 type KlatschenOptions = {
@@ -121,6 +122,7 @@ function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
     selectedTargetIndex: null,
     openedHeldCardId: null,
     openedHeldCardOwnerId: null,
+    usedCardsReviewPending: false,
   }
 }
 
@@ -341,8 +343,26 @@ function playersDialogMarkup() {
   return `<div class="klatschen-players-backdrop" data-klatschen-action="close-players"><article class="klatschen-players-dialog" role="dialog" aria-modal="true" aria-labelledby="klatschen-players-title"><h2 id="klatschen-players-title">Mitspieler</h2><div class="klatschen-player-card-table">${rows}</div><button type="button" class="game-button primary" data-klatschen-action="close-players">Schließen</button></article></div>`
 }
 
+function isReviewableCard(cardId: string) {
+  return cardId.startsWith('thumb-clapper') || cardId.startsWith('nose-clapper') || cardId.startsWith('double-clap')
+}
+
+function usedCardsReviewMarkup() {
+  if (!state.usedCardsReviewPending || state.phase !== 'turn') return ''
+  const cards = currentPlayer().heldCards.map((id, index) => ({ card: klatschenCardMap.get(id), index }))
+    .filter(({ card }) => card && isReviewableCard(card.id))
+  if (!cards.length) return ''
+  const disabled = canControl() ? '' : 'disabled'
+  return `<div class="klatschen-held-dialog-backdrop klatschen-used-review-backdrop"><section class="klatschen-held-dialog klatschen-used-review" role="dialog" aria-modal="true" aria-labelledby="used-cards-title">
+    <h2 id="used-cards-title">Welche Karten hast du schon benutzt?</h2>
+    <p>Wähle alle benutzten Karten aus.</p>
+    <div class="klatschen-used-review-list">${cards.map(({ card, index }) => `<label class="klatschen-used-review-option"><input type="checkbox" data-used-card-index="${index}" ${disabled}><span class="klatschen-used-review-icon">${effectIconMarkup(card!.id)}</span><strong>${escapeHtml(card!.title)}</strong></label>`).join('')}</div>
+    <div><button class="game-button primary" data-klatschen-action="used-cards-confirm" ${disabled}>Bestätigen</button></div>
+  </section></div>`
+}
+
 function renderTurn() {
-  return `<section class="klatschen-play-screen">${circleMarkup()}<div class="klatschen-center-controls">${playerTurnMarkup()}<button class="game-button primary klatschen-draw-button" data-klatschen-action="draw" ${dealAnimationActive ? 'disabled' : ''}>Nächste Karte ziehen</button></div>${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}</section>`
+  return `<section class="klatschen-play-screen">${circleMarkup()}<div class="klatschen-center-controls">${playerTurnMarkup()}<button class="game-button primary klatschen-draw-button" data-klatschen-action="draw" ${dealAnimationActive ? 'disabled' : ''}>Nächste Karte ziehen</button></div>${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}${usedCardsReviewMarkup()}</section>`
 }
 
 function drawnCardMarkup(card: KlatschenCard) {
@@ -352,7 +372,8 @@ function drawnCardMarkup(card: KlatschenCard) {
   const effectClass = activeEffect ? ` is-effect-card effect-${activeEffect}` : ''
   const ruleClass = card.type === 'temporary-rule' ? ' is-rule-card' : ''
   const backSymbol = document.documentElement.dataset.themeChoice === 'green' ? '<span><i>B</i>B</span>' : ''
-  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span><p>${escapeHtml(card.description)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}</div></div></article>`
+  const player = currentPlayer()
+  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span><p>${escapeHtml(card.description)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
 }
 
 function needsTarget(card: KlatschenCard) {
@@ -467,7 +488,7 @@ function playDrawSoundOnce() {
 }
 
 function drawCard() {
-  if (!canControl() || dealAnimationActive || state.phase !== 'turn' || !state.remainingSlots.length) return
+  if (!canControl() || dealAnimationActive || state.usedCardsReviewPending || state.phase !== 'turn' || !state.remainingSlots.length) return
   const slotPosition = Math.floor(Math.random() * state.remainingSlots.length)
   state.drawnSlot = state.remainingSlots[slotPosition]!
   state.remainingSlots.splice(slotPosition, 1)
@@ -504,6 +525,7 @@ function nextTurn() {
   else {
     state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length
     state.phase = 'turn'
+    state.usedCardsReviewPending = currentPlayer().heldCards.some(isReviewableCard)
     playSound('player-change')
   }
   state.currentCardId = null
@@ -583,6 +605,19 @@ function handleClick(event: Event) {
   }
   if (button.dataset.klatschenTarget !== undefined) return selectTarget(Number(button.dataset.klatschenTarget))
   const action = button.dataset.klatschenAction
+  if (action === 'used-cards-confirm' && canControl() && state.phase === 'turn' && state.usedCardsReviewPending) {
+    {
+      const checked = [...(root?.querySelectorAll<HTMLInputElement>('[data-used-card-index]:checked') ?? [])]
+        .map((input) => Number(input.dataset.usedCardIndex)).filter(Number.isInteger).sort((a, b) => b - a)
+      for (const index of checked) {
+        const cardId = currentPlayer().heldCards[index]
+        if (cardId && isReviewableCard(cardId)) currentPlayer().heldCards.splice(index, 1)
+      }
+    }
+    state.usedCardsReviewPending = false
+    playSound('ui-confirm')
+    render(); publish(); return
+  }
   if (action === 'players') { playSound('ui-click'); playersDialogOpen = true; render(); return }
   if (action === 'close-players') { playSound('ui-back'); playersDialogOpen = false; render(); return }
   if (action === 'draw') drawCard()
@@ -738,8 +773,6 @@ function fitLandscapeCardText() {
   if (!text) return
   text.style.removeProperty('font-size')
   suggestion?.style.removeProperty('font-size')
-  if (document.documentElement.dataset.themeChoice !== 'green' || !window.matchMedia('(orientation: landscape)').matches) return
-
   const textSize = Number.parseFloat(getComputedStyle(text).fontSize)
   const suggestionSize = suggestion ? Number.parseFloat(getComputedStyle(suggestion).fontSize) : 0
   // Keep the card and icon in place; reduce text only when the full copy does not fit.

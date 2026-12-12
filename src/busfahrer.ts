@@ -515,7 +515,7 @@ function resetGame() {
   advanceTimer = undefined
   gamePlayers = configuredPlayers.map(({ id, name, avatar, avatarColor }, index) => ({ id: id ?? `${index}-${name}`, name, avatar, avatarColor, hand: [], questionResults: [], drinks: 0 }))
   currentPlayerIndex = 0; busDriverIndex = 0; finalResult = ''
-  deck = createDeck(gamePlayers.length >= 6 ? 2 : 1); phase = 'player-intro'; questionIndex = 0; hand = gamePlayers[0]!.hand; questionResults = gamePlayers[0]!.questionResults; answered = false
+  deck = createDeck(Math.max(gamePlayers.length >= 6 ? 2 : 1, Math.ceil((gamePlayers.length * 4 + 10) / 52))); phase = 'player-intro'; questionIndex = 0; hand = gamePlayers[0]!.hand; questionResults = gamePlayers[0]!.questionResults; answered = false
   feedback = { text: '', kind: 'info' }; pyramidCards = []; pyramidProgress = 0; pyramidHits = new Set<number>(); pyramidDecision = null; busCards = []; busProgress = 0; busFailed = false; busLost = false; busFeedbackPending = false; busfahrerUsedCards = []
 }
 

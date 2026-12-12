@@ -99,6 +99,7 @@ export const klatschenCardMap = new Map(klatschenCards.map((card) => [card.id, c
 
 const DEFAULT_CARD_COUNTS: Record<string, number> = {
   Abstimmung: 4,
+  Wasserfall: 0,
 }
 
 export function defaultKlatschenCardCount(title: string, availableCards: number) {

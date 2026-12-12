@@ -102,12 +102,12 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   cancel.focus({ preventScroll: true })
 }
 
+const BLOBBEN_SAVE_KEY = 'blobba.klatschen.save.v1'
 const PROFILE_STORAGE_KEY = 'blobba.profiles.v1'
 const PREVIOUS_PROFILE_STORAGE_KEY = atob('Z2V0ZHJ1bmsucHJvZmlsZXMudjE=')
 const FAVORITE_GAMES_STORAGE_KEY = 'blobbaFavoriteGames'
 const GAME_RULES_STORAGE_KEY = 'blobba.game-rules.v1'
 const CUSTOM_CARD_PRESETS_STORAGE_KEY = 'blobba.customCardPresets'
-const MAX_PLAYERS = 9
 const DEFAULT_AVATAR_ID = 'bier'
 const HOME_GAME_CATEGORIES = ['Kartenspiele', 'Schnell', 'Klassiker', 'Lustig', 'Denkspiele', 'Verteilspiele', 'Teamspiele', 'Wettkampf'] as const
 type HomeGameCategory = 'Alle' | typeof HOME_GAME_CATEGORIES[number]
@@ -164,6 +164,9 @@ let avatarEditorPlayerId: string | null = null
 let editingPlayerId: string | null = null
 let setupMode: SetupMode = 'offline'
 let activeGame: GameKey = 'busfahrer'
+let resumeBlobbenState: KlatschenGameState | null = null
+let blobbenResumeDismissed = false
+let previousRenderedRoute = ''
 let setupUtilityModal: SetupUtilityModal = null
 let busfahrerDifficulty: BusfahrerDifficulty = 'standard'
 let blobbenCardCounts = Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [title, defaultKlatschenCardCount(title, cards.length)]))
@@ -196,6 +199,12 @@ try {
     busfahrerDifficulty = storedRules.busfahrerDifficulty
   }
   if (storedRules.blobbenCardCounts) {
+    // Update the old standard selection without changing individually configured decks.
+    const oldStandard = klatschenCardGroups.every(({ title, cards }) =>
+      (storedRules.blobbenCardCounts?.[title] ?? (title === 'Wasserfall' ? cards.length : defaultKlatschenCardCount(title, cards.length)))
+        === (title === 'Wasserfall' ? cards.length : defaultKlatschenCardCount(title, cards.length)),
+    )
+    if (oldStandard) storedRules.blobbenCardCounts.Wasserfall = 0
     blobbenCardCounts = Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [
       title,
       Math.max(0, Math.min(12, storedRules.blobbenCardCounts?.[title] ?? defaultKlatschenCardCount(title, cards.length))),
@@ -906,7 +915,7 @@ function createLocalPlayer(index: number): SetupPlayer {
   const availableAvatars = avatarOptions.filter((avatar) => !usedAvatarIds.has(avatar.id))
   const avatarId = availableAvatars.length
     ? availableAvatars[Math.floor(Math.random() * availableAvatars.length)]!.id
-    : DEFAULT_AVATAR_ID
+    : avatarOptions[Math.floor(Math.random() * avatarOptions.length)]?.id ?? DEFAULT_AVATAR_ID
   return {
     id: createId(),
     profileId: `local-${createId()}`,
@@ -1164,6 +1173,63 @@ function bindHomeGameSlide(button: HTMLButtonElement, game: GameKey, route: stri
   })
 }
 
+function saveBlobbenGame(state: KlatschenGameState) {
+  try {
+    if (state.phase === 'finished') {
+      localStorage.removeItem(BLOBBEN_SAVE_KEY)
+      return
+    }
+    const avatarIds = state.players.map((player) => avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null)
+    localStorage.setItem(BLOBBEN_SAVE_KEY, JSON.stringify({ state, avatarIds }))
+  } catch {
+    // Storage can be unavailable or full; the current game remains playable.
+  }
+}
+
+function loadBlobbenGame(): KlatschenGameState | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BLOBBEN_SAVE_KEY) ?? 'null') as { state?: KlatschenGameState; avatarIds?: (string | null)[] } | null
+    const state = saved?.state
+    if (!state || !['rule', 'turn', 'card'].includes(state.phase) || !Array.isArray(state.players) || !state.players.length || !Array.isArray(state.deck) || !Array.isArray(state.remainingSlots) || !Number.isInteger(state.currentPlayerIndex) || !state.players[state.currentPlayerIndex] || !Number.isInteger(state.drawIndex) || !state.players.every((player) => typeof player.id === 'string' && typeof player.name === 'string' && typeof player.avatarColor === 'string' && typeof player.avatar === 'string')) return null
+    state.players.forEach((player, index) => {
+      const avatarId = saved?.avatarIds?.[index]
+      if (avatarId && avatarSource(avatarId)) player.avatar = avatarSource(avatarId)
+    })
+    return state
+  } catch {
+    return null
+  }
+}
+
+function showBlobbenResumeConfirmation() {
+  if (blobbenResumeDismissed || activeGame !== 'klatschen' || setupMode !== 'offline' || !loadBlobbenGame()) return
+  const backdrop = document.createElement('div')
+  backdrop.className = 'game-leave-backdrop blobben-resume-backdrop'
+  backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-resume-title" aria-describedby="blobben-resume-description">
+    <h2 id="blobben-resume-title">Spiel fortsetzen?</h2>
+    <p id="blobben-resume-description">Möchtest du dein letztes Blobben-Spiel weiterspielen?</p>
+    <div class="game-leave-actions"><button type="button" class="game-button" data-resume-no>Nein</button><button type="button" class="game-button primary" data-resume-yes>Ja</button></div>
+  </section>`
+  app.append(backdrop)
+  const no = backdrop.querySelector<HTMLButtonElement>('[data-resume-no]')!
+  const yes = backdrop.querySelector<HTMLButtonElement>('[data-resume-yes]')!
+  const dismiss = () => { blobbenResumeDismissed = true; backdrop.remove() }
+  no.addEventListener('click', () => { playSound('ui-back'); dismiss() })
+  yes.addEventListener('click', () => {
+    const saved = loadBlobbenGame()
+    dismiss()
+    if (!saved) return
+    playSound('ui-confirm')
+    resumeBlobbenState = saved
+    void navigateWithHorizontalSlide('klatschen', 'forward')
+  })
+  backdrop.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); dismiss() }
+    if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === no ? yes : no).focus() }
+  })
+  no.focus({ preventScroll: true })
+}
+
 function renderPage() {
   resetPlayerPinchTransform()
   document.documentElement.classList.remove('home-active')
@@ -1175,6 +1241,10 @@ function renderPage() {
 
   const route = window.location.hash
   const [routeBase, routeQuery = ''] = route.split('?')
+  const enteringBlobbenSelection = (routeBase === '#klatschen-menu' || routeBase === '#klatschen-offline') && previousRenderedRoute !== routeBase
+  if (enteringBlobbenSelection) blobbenResumeDismissed = false
+  const rerenderingBlobbenGame = routeBase === '#klatschen' && previousRenderedRoute === routeBase
+  previousRenderedRoute = routeBase ?? ''
   const inviteFromRoute = new URLSearchParams(routeQuery).get('invite')
   if (inviteFromRoute) pendingInviteCode = inviteFromRoute
   const usesDarkTheme = routeBase.startsWith('#busfahrer') || routeBase.startsWith('#klatschen') || routeBase === '#profile'
@@ -1204,9 +1274,13 @@ function renderPage() {
       ...blobbenCardCounts,
       'Blobb-Partner': Math.max(0, snapshot.length - 2),
     }
+    const isOnlineGame = setupMode === 'online' && Boolean(onlineGroup.groupId)
+    const savedState = !isOnlineGame ? resumeBlobbenState ?? (rerenderingBlobbenGame ? loadBlobbenGame() : null) : null
+    resumeBlobbenState = null
     unmountCurrentPage = mountKlatschen(app.querySelector<HTMLElement>('#klatschen-game')!, snapshot.map(({ profileId, name, avatar, avatarColor }) => ({ id: profileId, name, avatar, avatarColor })), {
       cardCounts: gameCardCounts,
       deferInitialDealUntilTransition: isPageTransitionRunning,
+      ...(!isOnlineGame ? { initialState: savedState, onStateChange: saveBlobbenGame } : {}),
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       localPlayerId: authSession?.user.id,
       initialState: onlineGroup.gameState && 'players' in onlineGroup.gameState ? onlineGroup.gameState : null,
@@ -1214,6 +1288,7 @@ function renderPage() {
       onLeave: () => { void leaveCurrentOnlineGroup() },
       } : {}),
     })
+    if (!isOnlineGame) saveBlobbenGame(getKlatschenState())
     return
   }
   if (routeBase === '#busfahrer-menu' || routeBase === '#klatschen-menu') {
@@ -1555,6 +1630,7 @@ function renderModeMenu() {
   bindSetupUtilityActions()
   maybeAutoJoinInvite()
   expandPlayerSelectionFrameForContent()
+  showBlobbenResumeConfirmation()
 }
 
 function renderSetupUtilityModal() {
@@ -1865,7 +1941,7 @@ function renderOfflineSetupContent() {
   return `<section class="offline-panel" aria-label="Offline-Spieler">
     <h2>Spieler</h2>
     ${renderPlayerTable(players, { editable: true, canRemove: true })}
-    <button class="game-button setup-add-player" type="button" data-add-player ${players.length >= MAX_PLAYERS ? 'disabled' : ''}>+ Spieler hinzufÃ¼gen</button>
+    <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
     <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
   </section>${renderPlayerAvatarEditor()}`
 }
@@ -1911,17 +1987,12 @@ function removePlayerButtonMarkup(playerId: string, disabled: boolean) {
 function renderPlayerAvatarEditor() {
   const player = players.find((item) => item.id === avatarEditorPlayerId)
   if (!player) return ''
-  const usedByOtherPlayers = new Set(players
-    .filter((item) => item.id !== player.id)
-    .map((item) => item.avatarId)
-    .filter((avatarId): avatarId is string => Boolean(avatarId)))
   return `<div class="setup-modal-backdrop player-avatar-modal" role="dialog" aria-modal="true" aria-labelledby="player-avatar-title">
     <div class="setup-modal player-avatar-dialog">
       <h2 id="player-avatar-title">Profilbild für ${escapeHtml(player.name)}</h2>
       <div class="avatar-choice-grid">${avatarOptions.map((avatar) => {
-        const unavailable = usedByOtherPlayers.has(avatar.id)
         const selected = player.avatarId === avatar.id
-        return `<button class="avatar-choice ${selected ? 'is-selected' : ''} ${unavailable ? 'is-unavailable' : ''}" type="button" data-player-avatar-id="${avatar.id}" aria-label="${avatar.label}${unavailable ? ' – bereits verwendet' : ''}" aria-pressed="${selected}" ${unavailable ? 'disabled' : ''}><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span></button>`
+        return `<button class="avatar-choice ${selected ? 'is-selected' : ''}" type="button" data-player-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${selected}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span></button>`
       }).join('')}</div>
       <button class="game-button" type="button" data-close-player-avatar>Schließen</button>
     </div>
@@ -2011,8 +2082,6 @@ function bindOfflineSetup() {
     app.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((removeButton) => {
       removeButton.disabled = players.length === 1
     })
-    const addButton = app.querySelector<HTMLButtonElement>('[data-add-player]')
-    if (addButton) addButton.disabled = players.length >= MAX_PLAYERS
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-edit-player-avatar]').forEach((button) => button.addEventListener('click', () => {
     playSound('ui-click')
@@ -2036,7 +2105,6 @@ function bindOfflineSetup() {
     renderModeMenu()
   }))
   app.querySelector<HTMLButtonElement>('[data-add-player]')!.addEventListener('click', () => {
-    if (players.length >= MAX_PLAYERS) return
     playActionSound('add-player')
     const player = createLocalPlayer(players.length + 1)
     players.push(player)
@@ -2804,7 +2872,7 @@ function renderProfilePicker() {
 
   app.querySelectorAll<HTMLButtonElement>('[data-select-profile]').forEach((button) => button.addEventListener('click', () => {
     const profile = profileStore.profiles.find((item) => item.id === button.dataset.selectProfile)
-    if (profile && players.length < MAX_PLAYERS) players.push(setupPlayerFromProfile(profile))
+    if (profile) players.push(setupPlayerFromProfile(profile))
     window.location.hash = gameRoute('-offline')
   }))
   app.querySelector<HTMLButtonElement>('[data-create-profile]')!.addEventListener('click', () => {
@@ -3057,4 +3125,5 @@ onAuthChanged((session) => {
   renderPage()
 })
 void loadAuthState()
+if (window.location.hash === '#klatschen' && loadBlobbenGame()) history.replaceState(null, '', '#klatschen-menu')
 renderPage()

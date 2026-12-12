@@ -128,6 +128,8 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-drawn-card { --draw-radius: clamp(118px, min(29vw, 27dvh), 255px); position: absolute; left: 50%; top: 43%; z-index: 5; width: clamp(190px, min(50vw, 31dvh), 310px); aspect-ratio: 5 / 7; perspective: 1200px; transform: translate(-50%,-50%); }
 .klatschen-drawn-inner { position: relative; width: 100%; height: 100%; animation: klatschen-draw 900ms cubic-bezier(.2,.72,.2,1) both; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; }
 .klatschen-drawn-inner.is-settled { animation: none; transform: rotateY(180deg); }
+.klatschen-drawn-back { animation: klatschen-hide-drawn-back 900ms step-end both; }
+.klatschen-drawn-inner.is-settled .klatschen-drawn-back { animation: none; visibility: hidden; }
 .klatschen-drawn-back,
 .klatschen-drawn-front { position: absolute; inset: 0; border-radius: clamp(15px, 3vw, 24px); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .klatschen-drawn-front { --card-content-gap: clamp(7px,1.35dvh,12px); --card-symbol-size: clamp(64px,14vw,92px); display: flex; padding: clamp(16px, 3vw, 26px); box-sizing: border-box; border: 4px solid var(--blobba-yellow); flex-direction: column; align-items: center; justify-content: flex-start; color: #271d35; background: linear-gradient(145deg,#fff,#efe9f6); box-shadow: 0 22px 55px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.7); text-align: center; -webkit-transform: rotateY(180deg); transform: rotateY(180deg); overflow: hidden; }
@@ -135,6 +137,9 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-drawn-card.is-effect-card.effect-partner .klatschen-drawn-front { border-color: var(--effect-green-border); background: linear-gradient(145deg,#e5f7a5,#a8d64f); box-shadow: 0 22px 55px rgba(0,0,0,.45), inset 0 0 0 2px rgba(63,137,0,.3); }
 .klatschen-drawn-card.is-effect-card.effect-question-master .klatschen-drawn-front { border-color: var(--effect-yellow-border); background: linear-gradient(145deg,#fffbd4,#ffe98a); box-shadow: 0 22px 55px rgba(0,0,0,.45), inset 0 0 0 2px rgba(190,143,0,.3); }
 .klatschen-drawn-card.is-rule-card .klatschen-drawn-front { border-color: var(--effect-blue-border); background: linear-gradient(145deg,#e0f4ff,#afdfff); box-shadow: 0 22px 55px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,140,255,.28); }
+.klatschen-drawn-player { display: flex; max-width: 100%; margin-top: auto; padding-top: 6px; flex: 0 0 auto; align-items: center; justify-content: center; gap: .35em; color: #271d35; font-size: clamp(.75rem, 2.25vw, .975rem); line-height: 1; }
+.klatschen-drawn-player .klatschen-avatar { width: 1em; height: 1em; flex: 0 0 1em; }
+.klatschen-drawn-player strong { color: var(--player-name-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .klatschen-drawn-front h2 { margin: 0; color: #6d45c4; font-size: clamp(1.2rem, 3.5vw, 1.8rem); }
 .klatschen-card-symbol { display: grid; width: var(--card-symbol-size); height: var(--card-symbol-size); margin-top: var(--card-content-gap); flex: 0 0 var(--card-symbol-size); place-items: center; font-size: var(--card-symbol-size); line-height: var(--card-symbol-size); }
 .klatschen-card-symbol .klatschen-effect-icon { width: 100%; height: 100%; }
@@ -172,7 +177,12 @@ html.is-ipad-tablet .klatschen-next-button {
 @keyframes klatschen-draw {
   0% { transform: translate(var(--draw-x),var(--draw-y)) scale(var(--draw-scale)) rotateY(0); }
   18% { transform: translate(var(--draw-x),calc(var(--draw-y) - 12px)) scale(var(--draw-lift-scale)) rotateY(18deg); }
+  50% { transform: translate(0,0) scale(1) rotateY(90deg); }
   100% { transform: rotate(0) translateY(0) scale(1) rotateY(180deg); }
+}
+@keyframes klatschen-hide-drawn-back {
+  0% { visibility: visible; }
+  50%, 100% { visibility: hidden; }
 }
 @keyframes klatschen-deal-card {
   from { opacity: 0; transform: translateY(-10px) scale(.88); }
@@ -209,5 +219,23 @@ html.is-ipad-tablet .klatschen-next-button {
 
 @media (prefers-reduced-motion: reduce) {
   .klatschen-drawn-inner,
+  .klatschen-drawn-back,
   .klatschen-card-actions { animation-duration: 1ms; animation-delay: 0ms; }
 }
+
+/* Match the exit confirmation when a saved game is offered in any theme. */
+.blobben-resume-backdrop { position: fixed; inset: 0; z-index: 20000; display: grid; padding: 16px; place-items: center; background: rgba(15, 10, 25, .65); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.blobben-resume-backdrop .game-leave-dialog { display: grid; width: min(420px, 100%); max-height: 100%; padding: clamp(18px, 4vw, 28px); overflow: auto; border: 2px solid rgba(168, 138, 255, .55); border-radius: 22px; gap: 16px; color: #fff; background: linear-gradient(155deg, #393051, #211a31); box-shadow: 0 24px 55px rgba(0, 0, 0, .45); text-align: center; }
+.blobben-resume-backdrop .game-leave-dialog :is(h2, p) { margin: 0; }
+.blobben-resume-backdrop .game-leave-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.blobben-resume-backdrop .game-leave-actions .game-button { grid-column: auto; width: 100%; min-width: 0; min-height: 44px; }
+
+.klatschen-held-dialog > .klatschen-used-review-list { display: grid; grid-template-columns: 1fr; gap: 8px; max-height: min(40dvh, 300px); overflow-y: auto; }
+.klatschen-used-review-option { position: relative; display: flex; min-width: 0; padding: 8px 12px; align-items: center; gap: 10px; border: 0; border-radius: 12px; color: #271d35; background: linear-gradient(145deg,#ffe0f0,#ffb8dc); text-align: left; cursor: pointer; }
+.klatschen-used-review-option:has(input:checked) { box-shadow: inset 0 0 0 3px #d90070, 0 3px 12px rgba(0,0,0,.35); }
+.klatschen-used-review-option:has(input:focus-visible) { outline: 3px solid #271d35; outline-offset: -5px; }
+.klatschen-used-review-option input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.klatschen-used-review-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; }
+.klatschen-used-review-icon .klatschen-effect-icon { width: 100%; height: 100%; }
+
+.klatschen-used-review > div:last-child { grid-template-columns: 1fr; }
