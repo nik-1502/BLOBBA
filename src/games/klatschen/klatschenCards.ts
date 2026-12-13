@@ -75,7 +75,7 @@ export const klatschenCards: KlatschenCard[] = [
   { id: 'vote-detective', title: 'Abstimmung', symbol: '🗳️', description: 'Wer würde am ehesten einen Fall wie ein Detektiv lösen? Stimmt gleichzeitig ab. Wer die meisten Stimmen erhält, blobbt zweimal.', type: 'vote', amount: 2 },
   { id: 'vote-meme', title: 'Abstimmung', symbol: '🗳️', description: 'Wer würde am ehesten selbst zu einem Meme werden? Stimmt gleichzeitig ab. Wer die meisten Stimmen erhält, blobbt zweimal.', type: 'vote', amount: 2 },
   { id: 'duel-rps', title: 'Duell', symbol: '✊', description: 'Wähle jemanden für Schnick, Schnack, Schnuck. Wer verliert, blobbt zweimal.', type: 'duel', amount: 2 },
-  { id: 'duel-stare', title: 'Blickduell', symbol: '👀', description: 'Wähle jemanden zum Blickduell. Wer zuerst lacht, blobbt zweimal.', type: 'duel', amount: 2 },
+  { id: 'duel-stare', title: 'Blickduell', symbol: '👀', description: 'Wähle jemanden zum Blickduell. Wer zuerst blinzelt, blobbt zweimal.', type: 'duel', amount: 2 },
   { id: 'duel-thumb', title: 'Daumencatchen', symbol: '👍', description: 'Wähle jemanden zum Daumencatchen. Wer verliert, blobbt zweimal.', type: 'duel', amount: 2 },
   { id: 'story', title: 'Geschichte', symbol: '📖', description: 'Erzählt reihum eine Geschichte. Jede Person ergänzt ein Wort. Wer stockt, blobbt zweimal.', type: 'custom', amount: 2 },
   { id: 'waterfall', title: 'Wasserfall', symbol: '🌊', description: 'Alle beginnen gleichzeitig zu blobben. Du darfst erst aufhören, wenn die Person rechts von dir aufhört.', type: 'custom' },

@@ -125,7 +125,7 @@ const cardCopy: Record<string, string> = {
   'group-men': 'All men blobb once.', 'group-women': 'All women blobb once.',
   'group-light': 'Everyone wearing light-colored clothing blobbs once.', 'group-late': 'Everyone who was late today blobbs once.',
   'duel-rps': 'Choose someone for rock, paper, scissors. The loser blobbs twice.',
-  'duel-stare': 'Choose someone for a staring contest. The first to laugh blobbs twice.',
+  'duel-stare': 'Choose someone for a staring contest. The first to blink blobbs twice.',
   'duel-thumb': 'Choose someone for a thumb war. The loser blobbs twice.',
   'story': 'Tell a story together, taking turns adding one word. Whoever hesitates blobbs twice.',
   'waterfall': 'Everyone starts blobbing at the same time. You can only stop when the person to your right stops.',
