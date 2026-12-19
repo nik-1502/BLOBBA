@@ -255,3 +255,7 @@ html.is-ipad-tablet .klatschen-next-button {
 .blobben-used-card-setting input:checked + i { background: #7960aa; }
 .blobben-used-card-setting input:checked + i::after { transform: translateX(20px); }
 .blobben-used-card-setting input:focus-visible + i { outline: 3px solid #fff; outline-offset: 3px; }
+
+.klatschen-drawn-card.effect-reverse .klatschen-reverse-card-icon {
+  transform: translate(-1.65%, calc(-.74% - 4px));
+}
