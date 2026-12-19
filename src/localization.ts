@@ -1,5 +1,6 @@
-import { klatschenCards } from './games/klatschen/klatschenCards'
+import { klatschenCards, specialKlatschenCards } from './games/klatschen/klatschenCards'
 import { englishVoteInstruction, englishVoteQuestions } from './games/klatschen/englishVoteCards'
+import { greenDetectiveTasks, greenMindReadingQuestions } from './games/klatschen/greenSpecialCardContent'
 
 const languageKey = 'blobba-language'
 export const appLanguage = localStorage.getItem(languageKey) === 'en' ? 'en' : 'de'
@@ -54,6 +55,14 @@ const translations: Record<string, string> = {
   'Abstimmung': 'Vote', 'Neue Regel': 'New rule', 'Gruppenaktion': 'Group action', 'Duell': 'Duel',
   'Daumen-Blobb': 'Thumb Blobb', 'Nasen-Blobb': 'Nose Blobb', 'Doppel-Blobb': 'Double Blobb',
   'Blobb-Partner': 'Blobb Partner', 'Fragenmeister': 'Question Master', 'Wasserfall': 'Waterfall',
+  'Detektiv': 'Detective', 'Doppelgänger': 'Impersonator', 'Gedankenlesen': 'Mind Reading',
+  'Aufgabe öffnen': 'Open task', 'Deine geheime Aufgabe': 'Your secret task',
+  'Reverse-Karte': 'Reverse card', 'Reverse-Karte einsetzen?': 'Use the Reverse card?',
+  'Wähle eine Person': 'Choose a person', 'Selbst blobben': 'Blobb yourself',
+  'Weitergeben': 'Pass it on', 'Schlücke weitergeben': 'Pass on the sips',
+  'Du sollst jetzt blobben.': 'You are due to blobb.', 'Du kannst die Schlücke an eine andere Person weitergeben.': 'You can pass the sips to someone else.',
+  'Die Reverse-Karte wird dabei verbraucht.': 'The Reverse card is used up when you do.',
+  'Wähle die Person, die stattdessen blobbt.': 'Choose who blobbs instead.', 'werden weitergegeben.': 'will be passed on.',
   'Geschichte': 'Story', 'Reimrunde': 'Rhyming round', 'Blickduell': 'Staring contest',
   'Daumencatchen': 'Thumb war', 'Ansprache': 'Speech', 'Verteilen': 'Give out',
   'Große Runde': 'Big round', 'Auswahl': 'Choose', 'Alle zusammen': 'Everyone together',
@@ -134,17 +143,25 @@ const cardCopy: Record<string, string> = {
   'nose-clapper': 'At any time, discreetly put your index finger on your nose. Everyone else must copy you. The last person blobbs three times.',
   'clap-partner': 'Choose a Blobb Partner. Whenever you have to blobb, your partner must blobb the same number of times.',
   'double-clap': 'Use this card to double how many times a person must blobb for any action.',
+  'green-reverse': 'If you are told to take sips, you may pass them to another person instead. They blobb in your place. The card is then used up.',
+  'green-detective': 'Read your secret task and complete it.',
+  'green-doppelganger': 'Choose someone and imitate them. The others guess who you are portraying. Anyone who guesses wrong blobbs once. If nobody guesses correctly, you blobb once.',
+  'green-mind-reading': 'Choose two people. They answer at the same time using one word. If their answers differ, they both blobb twice; if they match, you blobb twice.',
 }
 const ruleCopy = [
   'Nobody may use first names.', 'Nobody may point at another person.', 'Every sentence must start with “Well”.',
   'Nobody may say “Yes”.', 'Nobody may say “No”.',
 ]
 
-for (const card of klatschenCards) {
+for (const card of [...klatschenCards, ...specialKlatschenCards]) {
   const question = englishVoteQuestions[card.id]
   const text = question ? `${question} ${englishVoteInstruction}` : cardCopy[card.id] ?? cardCopy[card.id.replace(/-\d+$/, '')]
   if (text) translations[card.description] = text
   if (card.suggestedRule) translations[card.suggestedRule] = ruleCopy[Number(card.id.split('-').at(-1)) - 1] ?? card.suggestedRule
+}
+
+for (const prompt of [...greenDetectiveTasks, ...greenMindReadingQuestions]) {
+  translations[prompt.de] = prompt.en
 }
 
 function translate(text: string) {
@@ -155,6 +172,7 @@ function translate(text: string) {
   if (!result && /^\d+ von \d+ Karten$/.test(trimmed)) result = trimmed.replace(' von ', ' of ').replace(' Karten', ' cards')
   if (!result && /^Frage \d+ von \d+$/.test(trimmed)) result = trimmed.replace('Frage ', 'Question ').replace(' von ', ' of ')
   if (!result && /^\d+ Schlucke?$/.test(trimmed)) result = trimmed.replace(/Schlucke?$/, trimmed.startsWith('1 ') ? 'sip' : 'sips')
+  if (!result && /^(\d+) Schl(?:ucke?|ücke)$/.test(trimmed)) result = trimmed.replace(/^\d+ .+$/, (_, count: string) => `${count} ${count === '1' ? 'sip' : 'sips'}`)
   if (!result && /^· Frage \d+ von \d+$/.test(trimmed)) result = trimmed.replace('Frage ', 'Question ').replace(' von ', ' of ')
   if (!result && /^· \d+ von \d+ Karten$/.test(trimmed)) result = trimmed.replace(' von ', ' of ').replace(' Karten', ' cards')
   if (!result && trimmed === '· Spieler auswählen') result = '· Choose a player'

@@ -11,7 +11,10 @@ export function loadInitialTheme(standalone: boolean): AppTheme {
   if (!standalone) return 'green'
   try {
     const saved = localStorage.getItem(WEB_APP_THEME_KEY)
-    return saved === 'light' || saved === 'neon' || saved === 'neon-new' || saved === 'green' ? saved : 'green'
+    // Keep the retired themes' implementation available, but reopen users on
+    // the selectable dark theme so no hidden theme remains active by default.
+    if (saved === 'light' || saved === 'neon-new') return 'neon'
+    return saved === 'neon' || saved === 'green' ? saved : 'green'
   } catch {
     return 'green'
   }

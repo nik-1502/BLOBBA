@@ -2,7 +2,7 @@ import './style.css'
 import { isStandaloneApp, loadInitialTheme, saveWebAppTheme, type AppTheme } from './themePreference.ts'
 import { appLanguage, setAppLanguage, startLocalization } from './localization.ts'
 import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
-import { applyKlatschenState, getKlatschenState, mountKlatschen, type KlatschenGameState } from './games/klatschen/KlatschenGame.ts'
+import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
 import { avatarColor, avatarOptions, avatarSource, avatarVisualMarkup } from './profiles.ts'
 import { getSoundSettings, playActionSound, playSound, setSoundEffectsEnabled, setSoundEffectsVolume } from './audio/audioManager.ts'
@@ -68,6 +68,10 @@ document.addEventListener('click', (event) => {
     showGameLeaveConfirmation(navButton, isExit, targetHash)
     return
   }
+  if (!isExit && activeGame === 'klatschen') {
+    restartBlobbenInPlace()
+    return
+  }
   playSound('ui-back')
   void navigateWithHorizontalSlide(targetHash, 'back')
 }, true)
@@ -89,6 +93,10 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   cancel.addEventListener('click', () => { playSound('ui-back'); close() })
   confirm.addEventListener('click', () => {
     backdrop.remove()
+    if (!isExit && activeGame === 'klatschen') {
+      restartBlobbenInPlace()
+      return
+    }
     playSound('ui-back')
     void navigateWithHorizontalSlide(targetHash, 'back')
   })
@@ -166,6 +174,7 @@ let setupMode: SetupMode = 'offline'
 let activeGame: GameKey = 'busfahrer'
 let resumeBlobbenState: KlatschenGameState | null = null
 let blobbenResumeDismissed = false
+let skipBlobbenResumePromptOnce = false
 let previousRenderedRoute = ''
 let setupUtilityModal: SetupUtilityModal = null
 let busfahrerDifficulty: BusfahrerDifficulty = 'standard'
@@ -199,12 +208,23 @@ try {
     busfahrerDifficulty = storedRules.busfahrerDifficulty
   }
   if (storedRules.blobbenCardCounts) {
-    // Update the old standard selection without changing individually configured decks.
-    const oldStandard = klatschenCardGroups.every(({ title, cards }) =>
-      (storedRules.blobbenCardCounts?.[title] ?? (title === 'Wasserfall' ? cards.length : defaultKlatschenCardCount(title, cards.length)))
-        === (title === 'Wasserfall' ? cards.length : defaultKlatschenCardCount(title, cards.length)),
-    )
-    if (oldStandard) storedRules.blobbenCardCounts.Wasserfall = 0
+    // Migrate the previous classic defaults (5 categories, 1 rhyming round)
+    // to the current classic deck without altering individually configured decks.
+    const oldStandard = klatschenCardGroups.every(({ title, cards }) => {
+      const legacyDefault = title === 'Kategorie' ? 5
+        : title === 'Reimrunde' ? 1
+          : ['Daumen-Blobb', 'Doppel-Blobb', 'Nasen-Blobb'].includes(title) ? 4
+          : title === 'Wasserfall' ? cards.length
+            : defaultKlatschenCardCount(title, cards.length)
+      const storedCount = storedRules.blobbenCardCounts?.[title] ?? legacyDefault
+      return storedCount === legacyDefault || (title === 'Wasserfall' && storedCount === 0)
+    })
+    if (oldStandard) {
+      storedRules.blobbenCardCounts = Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [
+        title,
+        title === 'Wasserfall' ? 0 : defaultKlatschenCardCount(title, cards.length),
+      ]))
+    }
     blobbenCardCounts = Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [
       title,
       Math.max(0, Math.min(12, storedRules.blobbenCardCounts?.[title] ?? defaultKlatschenCardCount(title, cards.length))),
@@ -1175,7 +1195,8 @@ function bindHomeGameSlide(button: HTMLButtonElement, game: GameKey, route: stri
 
 function saveBlobbenGame(state: KlatschenGameState) {
   try {
-    if (state.phase === 'finished') {
+    // A fresh table before the first draw is only a setup state, not a game to resume.
+    if (state.phase === 'finished' || state.drawIndex <= 0) {
       localStorage.removeItem(BLOBBEN_SAVE_KEY)
       return
     }
@@ -1191,6 +1212,10 @@ function loadBlobbenGame(): KlatschenGameState | null {
     const saved = JSON.parse(localStorage.getItem(BLOBBEN_SAVE_KEY) ?? 'null') as { state?: KlatschenGameState; avatarIds?: (string | null)[] } | null
     const state = saved?.state
     if (!state || !['rule', 'turn', 'card'].includes(state.phase) || !Array.isArray(state.players) || !state.players.length || !Array.isArray(state.deck) || !Array.isArray(state.remainingSlots) || !Number.isInteger(state.currentPlayerIndex) || !state.players[state.currentPlayerIndex] || !Number.isInteger(state.drawIndex) || !state.players.every((player) => typeof player.id === 'string' && typeof player.name === 'string' && typeof player.avatarColor === 'string' && typeof player.avatar === 'string')) return null
+    if (state.drawIndex <= 0) {
+      localStorage.removeItem(BLOBBEN_SAVE_KEY)
+      return null
+    }
     state.players.forEach((player, index) => {
       const avatarId = saved?.avatarIds?.[index]
       if (avatarId && avatarSource(avatarId)) player.avatar = avatarSource(avatarId)
@@ -1199,6 +1224,14 @@ function loadBlobbenGame(): KlatschenGameState | null {
   } catch {
     return null
   }
+}
+
+function restartBlobbenInPlace() {
+  localStorage.removeItem(BLOBBEN_SAVE_KEY)
+  resumeBlobbenState = null
+  blobbenResumeDismissed = true
+  skipBlobbenResumePromptOnce = false
+  restartKlatschenGame()
 }
 
 function showBlobbenResumeConfirmation() {
@@ -1242,7 +1275,13 @@ function renderPage() {
   const route = window.location.hash
   const [routeBase, routeQuery = ''] = route.split('?')
   const enteringBlobbenSelection = (routeBase === '#klatschen-menu' || routeBase === '#klatschen-offline') && previousRenderedRoute !== routeBase
-  if (enteringBlobbenSelection) blobbenResumeDismissed = false
+  if (enteringBlobbenSelection) {
+    if (skipBlobbenResumePromptOnce) {
+      blobbenResumeDismissed = true
+      skipBlobbenResumePromptOnce = false
+    }
+    else blobbenResumeDismissed = false
+  }
   const rerenderingBlobbenGame = routeBase === '#klatschen' && previousRenderedRoute === routeBase
   previousRenderedRoute = routeBase ?? ''
   const inviteFromRoute = new URLSearchParams(routeQuery).get('invite')
@@ -1281,6 +1320,7 @@ function renderPage() {
       cardCounts: gameCardCounts,
       deferInitialDealUntilTransition: isPageTransitionRunning,
       ...(!isOnlineGame ? { initialState: savedState, onStateChange: saveBlobbenGame } : {}),
+      ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); blobbenResumeDismissed = true; resumeBlobbenState = null } } : {}),
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       localPlayerId: authSession?.user.id,
       initialState: onlineGroup.gameState && 'players' in onlineGroup.gameState ? onlineGroup.gameState : null,
@@ -1449,9 +1489,7 @@ function renderSettingsPlaceholder() {
     <label class="settings-control-row settings-language"><strong>Sprache</strong><select name="app-language" aria-label="Sprache"><option value="de" ${appLanguage === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${appLanguage === 'en' ? 'selected' : ''}>Englisch</option></select></label>
     <fieldset class="theme-settings-group">
       <legend>Design</legend>
-      <label class="theme-settings-option"><input type="radio" name="app-theme" value="light" ${appTheme === 'light' ? 'checked' : ''}><span>Hellmodus</span></label>
       <label class="theme-settings-option"><input type="radio" name="app-theme" value="neon" ${appTheme === 'neon' ? 'checked' : ''}><span>Dunkelmodus</span></label>
-      <label class="theme-settings-option"><input type="radio" name="app-theme" value="neon-new" ${appTheme === 'neon-new' ? 'checked' : ''}><span>Dunkelmodus neu</span></label>
       <label class="theme-settings-option"><input type="radio" name="app-theme" value="green" ${appTheme === 'green' ? 'checked' : ''}><span>Grüner Modus</span></label>
     </fieldset>
     <div class="settings-divider" aria-hidden="true"></div>
@@ -1676,7 +1714,7 @@ function renderSetupUtilityModal() {
           </div>
           ${editingPreset ? `<p class="card-draft-status">Du bearbeitest „${escapeHtml(editingPreset.name)}“.</p>` : duplicatePreset ? `<p class="card-draft-status is-duplicate">Diese Kartenverteilung hast du bereits als „${escapeHtml(duplicatePreset.name)}“ gespeichert.</p>` : ''}
         </div>
-        <div class="card-count-list">${klatschenCardGroups.map(({ title }) => `<div class="card-count-row"><span>${escapeHtml(title)}</span><div><button type="button" data-card-count-title="${escapeHtml(title)}" data-card-count-delta="-1" aria-label="${escapeHtml(title)} reduzieren">−</button><output>${cardRulesDraft[title] ?? 0}</output><button type="button" data-card-count-title="${escapeHtml(title)}" data-card-count-delta="1" aria-label="${escapeHtml(title)} erhöhen">+</button></div></div>`).join('')}</div>
+      <div class="card-count-list">${klatschenCardGroups.map(({ title }) => `<div class="card-count-row"><span>${escapeHtml(title)}</span><div><button type="button" data-card-count-title="${escapeHtml(title)}" data-card-count-delta="-1" aria-label="${escapeHtml(title)} reduzieren">−</button><output>${cardRulesDraft[title] ?? 0}</output><button type="button" data-card-count-title="${escapeHtml(title)}" data-card-count-delta="1" aria-label="${escapeHtml(title)} erhöhen">+</button></div></div>`).join('')}</div>
         ${cardPresetNameDialogOpen ? renderCardPresetNameDialog() : ''}
       </article>
     </div>`
@@ -1696,6 +1734,7 @@ function renderSetupUtilityModal() {
         ${customCardPresets.length ? `<div class="custom-card-presets"><div class="custom-card-presets-heading"><h3>Eigene Einstellungen</h3><span>${customCardPresets.length} / 3</span></div>${customCardPresets.map((preset) => `<div class="custom-card-preset player-row${selectedCardPreset.type === 'custom' && selectedCardPreset.id === preset.id ? ' is-selected' : ''}"><button type="button" class="custom-card-preset-icon" data-edit-custom-preset="${preset.id}" aria-label="${escapeHtml(preset.name)} bearbeiten" title="${escapeHtml(preset.name)} bearbeiten"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 4.3-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.2-12.9 2.7 2.7"></path></svg></button><button type="button" class="custom-card-preset-select" data-select-custom-preset="${preset.id}" aria-pressed="${selectedCardPreset.type === 'custom' && selectedCardPreset.id === preset.id}"><strong>${escapeHtml(preset.name)}</strong></button><button type="button" class="player-remove delete-card-preset" data-delete-custom-preset="${preset.id}" aria-label="${escapeHtml(preset.name)} löschen" title="${escapeHtml(preset.name)} löschen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"></path></svg></button></div>`).join('')}</div>` : ''}
         <button type="button" class="customize-card-rules" data-customize-card-rules ${customCardPresets.length >= 3 ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 4.3-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.2-12.9 2.7 2.7"></path></svg><strong>${customCardPresets.length >= 3 ? 'Maximal 3 Einstellungen' : 'Individuell gestalten'}</strong><span aria-hidden="true">${customCardPresets.length >= 3 ? '✓' : '›'}</span></button>
       </section>
+      ${activeGame === 'klatschen' ? `<label class="blobben-used-card-setting"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" data-blobben-used-review ${localStorage.getItem('blobba-blobben-used-card-review') !== 'false' ? 'checked' : ''}><i aria-hidden="true"></i></label>` : ''}
       <button class="game-button primary" type="button" data-save-setup-rules>Übernehmen</button>
       ${cardPresetPendingDeleteId ? renderCardPresetDeleteDialog(cardPresetPendingDeleteId) : ''}
     </article>
@@ -1786,6 +1825,9 @@ function bindSetupUtilityActions() {
     }
     if (restoreFocus) newButton?.focus({ preventScroll: true })
   }))
+  app.querySelector<HTMLInputElement>('[data-blobben-used-review]')?.addEventListener('change', (event) => {
+    localStorage.setItem('blobba-blobben-used-card-review', String((event.currentTarget as HTMLInputElement).checked))
+  })
   app.querySelectorAll<HTMLButtonElement>('[data-card-preset]').forEach((button) => button.addEventListener('click', () => {
     selectedCardPreset = { type: 'fixed', id: button.dataset.cardPreset as CardPresetId }
     renderModeMenu()

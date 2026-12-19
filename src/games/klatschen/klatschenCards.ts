@@ -43,6 +43,14 @@ export const klatschenCards: KlatschenCard[] = [
   { id: 'group-men', title: 'Gruppenaktion', symbol: '👥', description: 'Alle Männer blobben einmal.', type: 'all-players', amount: 1 },
   { id: 'group-women', title: 'Gruppenaktion', symbol: '👥', description: 'Alle Frauen blobben einmal.', type: 'all-players', amount: 1 },
   { id: 'group-light', title: 'Gruppenaktion', symbol: '👕', description: 'Alle mit heller Kleidung blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-dark', title: 'Gruppenaktion', symbol: '👕', description: 'Alle mit dunkler Kleidung blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-glasses', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die eine Brille tragen, blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-sweater', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die einen Pulli oder Pullover tragen, blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-red', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die etwas Rotes tragen, blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-jeans', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die Jeans tragen, blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-sleeves', title: 'Gruppenaktion', symbol: '👕', description: 'Alle mit kurzen Ärmeln blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-watch', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die eine Armbanduhr tragen, blobben einmal.', type: 'all-players', amount: 1 },
+  { id: 'group-hat', title: 'Gruppenaktion', symbol: '👕', description: 'Alle, die eine Mütze oder einen Hut tragen, blobben einmal.', type: 'all-players', amount: 1 },
   { id: 'group-late', title: 'Gruppenaktion', symbol: '⏰', description: 'Alle, die heute zu spät waren, blobben einmal.', type: 'all-players', amount: 1 },
   { id: 'vote-prison', title: 'Abstimmung', symbol: '🗳️', description: 'Wer würde am ehesten im Gefängnis landen? Stimmt gleichzeitig ab. Wer die meisten Stimmen erhält, blobbt zweimal.', type: 'vote', amount: 2 },
   { id: 'vote-vanish', title: 'Abstimmung', symbol: '🗳️', description: 'Wer würde am ehesten eine Woche verschwinden? Stimmt gleichzeitig ab. Wer die meisten Stimmen erhält, blobbt zweimal.', type: 'vote', amount: 2 },
@@ -95,10 +103,27 @@ export const klatschenCards: KlatschenCard[] = [
   { id: 'double-clap-4', title: 'Doppel-Blobb', symbol: '✌️', description: 'Verdopple mit dieser Karte, wie oft eine Person bei einer beliebigen Aktion blobben muss.', type: 'collectible-action', keepUntilUsed: true },
 ]
 
-export const klatschenCardMap = new Map(klatschenCards.map((card) => [card.id, card]))
+export const specialKlatschenCards: KlatschenCard[] = [
+  { id: 'green-reverse', title: 'Reverse', symbol: '🔁', description: 'Wenn du Schlücke bekommen sollst, darfst du sie an eine andere Person weitergeben. Diese blobbt stattdessen. Danach ist die Karte verbraucht.', type: 'collectible-action', keepUntilUsed: true },
+  { id: 'green-detective', title: 'Detektiv', symbol: '✉️', description: 'Lies deine geheime Aufgabe und führe sie aus.', type: 'custom' },
+  { id: 'green-doppelganger', title: 'Doppelgänger', symbol: '👥', description: 'Such dir eine Person aus und mach sie nach. Die anderen raten, wen du darstellst. Wer falsch rät, blobbt einmal. Wenn niemand richtig rät, blobbst du selbst einmal.', type: 'custom' },
+  { id: 'green-mind-reading', title: 'Gedankenlesen', symbol: '💭', description: 'Wähle zwei Personen. Beide antworten gleichzeitig mit einem Wort. Bei verschiedenen Antworten blobben beide zweimal; bei gleicher Antwort blobbst du selbst zweimal.', type: 'custom', amount: 2 },
+]
+
+export const klatschenCardMap = new Map([...klatschenCards, ...specialKlatschenCards].map((card) => [card.id, card]))
 
 const DEFAULT_CARD_COUNTS: Record<string, number> = {
   Abstimmung: 4,
+  Gruppenaktion: 4,
+  Kategorie: 3,
+  Reimrunde: 3,
+  'Daumen-Blobb': 3,
+  'Doppel-Blobb': 3,
+  'Nasen-Blobb': 3,
+  Reverse: 3,
+  Detektiv: 3,
+  'Doppelgänger': 3,
+  Gedankenlesen: 3,
   Wasserfall: 0,
 }
 
@@ -106,7 +131,9 @@ export function defaultKlatschenCardCount(title: string, availableCards: number)
   return DEFAULT_CARD_COUNTS[title] ?? availableCards
 }
 
-export const klatschenCardGroups = [...new Set(klatschenCards.map((card) => card.title))].map((title) => ({
-  title,
-  cards: klatschenCards.filter((card) => card.title === title),
-}))
+export const klatschenCardGroups = [...new Set([...klatschenCards, ...specialKlatschenCards].map((card) => card.title))]
+  .sort((left, right) => left.localeCompare(right, 'de'))
+  .map((title) => ({
+    title,
+    cards: [...klatschenCards, ...specialKlatschenCards].filter((card) => card.title === title),
+  }))

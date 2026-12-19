@@ -2,12 +2,17 @@ import './klatschen.css'
 import { defaultProfileIconMarkup } from '../../profiles.ts'
 import { getSoundSettings, playSound } from '../../audio/audioManager.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups, klatschenCardMap, type KlatschenCard } from './klatschenCards.ts'
+import { greenDetectiveTasks, greenMindReadingQuestions, type LocalizedGamePrompt } from './greenSpecialCardContent.ts'
 import blobbenCardDealUrl from '../../assets/audio/blobben-card-deal.mp3'
 import thumbEffectIconUrl from '../../assets/smileys/processed/thumb.png'
 import noseEffectIconUrl from '../../assets/smileys/processed/nose.png'
 import doubleEffectIconUrl from '../../assets/smileys/processed/double.png'
 import partnerEffectIconUrl from '../../assets/smileys/processed/partner.png'
 import questionMasterEffectIconUrl from '../../assets/smileys/processed/question-master.png'
+import reverseEffectIconUrl from '../../assets/smileys/processed/reverse.png'
+import detectiveCardIconUrl from '../../assets/smileys/processed/detective.png'
+import doppelgangerCardIconUrl from '../../assets/smileys/processed/doppelganger.png'
+import mindReadingCardIconUrl from '../../assets/smileys/processed/mind-reading.png'
 import greenCardIconSheetUrl from '../../assets/karten smileys/Glänzende blaue Cartoon-Icon-Sammlung.png'
 import greenQuestionMasterIconUrl from '../../assets/karten smileys/1b32411b-e9c9-474c-9b45-3f31f2e4c803.png'
 import greenNoseIconUrl from '../../assets/karten smileys/d87ba526-e5d3-4d6b-819f-99fd374e7578.png'
@@ -16,7 +21,7 @@ import { greenCardIconShapes } from './greenCardIconShapes'
 import { greenEffectIconShapes } from './greenEffectIconShapes'
 
 export type KlatschenPlayerSetup = { id?: string; name: string; avatar: string; avatarColor: string }
-export type KlatschenPlayer = KlatschenPlayerSetup & { id: string; drinks: number; heldCards: string[]; partnerIds: string[] }
+export type KlatschenPlayer = KlatschenPlayerSetup & { id: string; drinks: number; heldCards: string[]; partnerIds: string[]; detectiveTask?: { task: string; turnsRemaining: number; rounds: number } | null }
 export type KlatschenPhase = 'rule' | 'turn' | 'card' | 'finished'
 
 export type KlatschenGameState = {
@@ -32,6 +37,13 @@ export type KlatschenGameState = {
   openedHeldCardId: string | null
   openedHeldCardOwnerId: string | null
   usedCardsReviewPending?: boolean
+  currentDetectiveTask?: string | null
+  currentMindReadingQuestion?: string | null
+  openedDetectiveTask?: boolean
+  usedDetectiveTaskIds?: string[]
+  usedMindReadingQuestionIds?: string[]
+  usedVoteCardIds?: string[]
+  detectiveReviewPending?: boolean
 }
 
 type KlatschenOptions = {
@@ -41,6 +53,7 @@ type KlatschenOptions = {
   initialState?: KlatschenGameState | null
   onStateChange?: (state: KlatschenGameState) => void
   onLeave?: () => void
+  onRestart?: () => void
 }
 
 let root: HTMLElement | null = null
@@ -62,6 +75,11 @@ dealAudio.preload = 'auto'
 dealAudio.setAttribute('playsinline', '')
 const DEAL_SOUND_AUDIBLE_DURATION = .508
 const DEAL_CARD_DURATION = .11
+const USED_CARD_REVIEW_KEY = 'blobba-blobben-used-card-review'
+
+function usedCardReviewEnabled() {
+  return localStorage.getItem(USED_CARD_REVIEW_KEY) !== 'false'
+}
 
 function shuffle<T>(items: T[]) {
   const result = [...items]
@@ -70,6 +88,14 @@ function shuffle<T>(items: T[]) {
     ;[result[index], result[target]] = [result[target]!, result[index]!]
   }
   return result
+}
+
+function takeUnusedPrompt(pool: LocalizedGamePrompt[], usedIds: string[]) {
+  const unused = pool.filter((prompt) => !usedIds.includes(prompt.id))
+  const prompt = shuffle(unused.length ? unused : pool)[0]
+  if (!prompt) return ''
+  usedIds.push(prompt.id)
+  return document.documentElement.lang === 'en' ? prompt.en : prompt.de
 }
 
 function escapeHtml(value: string) {
@@ -98,15 +124,14 @@ function partnerGroupDisplay(player: KlatschenPlayer) {
 }
 
 function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
-  const players = setups.map((player, index) => ({ ...player, id: player.id ?? `${index}-${player.name}`, drinks: 0, heldCards: [], partnerIds: [] }))
+  const players = setups.map((player, index) => ({ ...player, id: player.id ?? `${index}-${player.name}`, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null }))
   const partnerCardCount = Math.max(0, players.length - 2)
   const deck = klatschenCardGroups.flatMap(({ title, cards }) => {
     const defaultCount = title === 'Blobb-Partner' ? partnerCardCount : defaultKlatschenCardCount(title, cards.length)
     const count = Math.max(0, Math.min(12, options.cardCounts?.[title] ?? defaultCount))
-    // A fresh game samples its vote cards from all 30 questions. Shuffling
-    // before slicing prevents duplicates in this game's vote slots; the next
-    // game starts from the complete set again.
-    if (title === 'Abstimmung') return shuffle(cards).slice(0, count).map(({ id }) => id)
+    // Keep vote slots generic and choose the question at draw-time from the
+    // full pool, excluding questions already drawn in this game.
+    if (title === 'Abstimmung') return Array.from({ length: count }, () => 'vote-random')
     const randomizedCards = shuffle(cards)
     return Array.from({ length: count }, (_, index) => randomizedCards[index % randomizedCards.length]!.id)
   })
@@ -123,6 +148,13 @@ function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
     openedHeldCardId: null,
     openedHeldCardOwnerId: null,
     usedCardsReviewPending: false,
+    currentDetectiveTask: null,
+    currentMindReadingQuestion: null,
+    openedDetectiveTask: false,
+    usedDetectiveTaskIds: [],
+    usedMindReadingQuestionIds: [],
+    usedVoteCardIds: [],
+    detectiveReviewPending: false,
   }
 }
 
@@ -171,7 +203,7 @@ function heldCardLabel(card: KlatschenCard) {
   return card.title
 }
 
-type EffectIconName = 'thumb' | 'nose' | 'double' | 'partner' | 'question-master'
+type EffectIconName = 'thumb' | 'nose' | 'double' | 'partner' | 'question-master' | 'reverse'
 
 const effectIcons: Record<EffectIconName, string> = {
   thumb: thumbEffectIconUrl,
@@ -179,6 +211,7 @@ const effectIcons: Record<EffectIconName, string> = {
   double: doubleEffectIconUrl,
   partner: partnerEffectIconUrl,
   'question-master': questionMasterEffectIconUrl,
+  reverse: reverseEffectIconUrl,
 }
 
 function effectIconName(cardId: string): EffectIconName | null {
@@ -187,6 +220,7 @@ function effectIconName(cardId: string): EffectIconName | null {
   if (cardId.startsWith('double-clap')) return 'double'
   if (cardId.startsWith('question-rule')) return 'question-master'
   if (cardId === 'clap-partner' || cardId === 'partner-status') return 'partner'
+  if (cardId === 'green-reverse') return 'reverse'
   return null
 }
 
@@ -195,8 +229,8 @@ function effectIconMarkup(cardId: string, extraClass = '', isSlot = false) {
   if (!name) return ''
   if (document.documentElement.dataset.themeChoice === 'green') {
     const className = `klatschen-effect-icon${extraClass ? ` ${extraClass}` : ''}`
-    if (name === 'nose' || name === 'double') {
-      const source = name === 'nose' ? greenNoseIconUrl : greenDoubleIconUrl
+    if (name === 'nose' || name === 'double' || name === 'reverse') {
+      const source = name === 'nose' ? greenNoseIconUrl : name === 'double' ? greenDoubleIconUrl : reverseEffectIconUrl
       return `<img class="${className}" src="${source}" alt="" aria-hidden="true" draggable="false">`
     }
     if (isSlot && name === 'partner') {
@@ -209,7 +243,7 @@ function effectIconMarkup(cardId: string, extraClass = '', isSlot = false) {
       return `<img class="klatschen-effect-icon${extraClass ? ` ${extraClass}` : ''}" src="${greenQuestionMasterIconUrl}" alt="" aria-hidden="true" draggable="false">`
     }
     const symbolByEffect: Record<Exclude<EffectIconName, 'question-master'>, string> = {
-      thumb: '👍', nose: '👃', double: '✌️', partner: '🤝',
+      thumb: '👍', nose: '👃', double: '✌️', partner: '🤝', reverse: '🔁',
     }
     return greenCardSpriteMarkup(greenCardIcons[symbolByEffect[name]]!, `klatschen-effect-icon${extraClass ? ` ${extraClass}` : ''}`)
   }
@@ -238,6 +272,20 @@ function greenCardSpriteMarkup(cell: readonly [number, number], className: strin
 }
 
 function drawnCardSymbolMarkup(card: KlatschenCard) {
+  if (document.documentElement.dataset.themeChoice === 'green') {
+    const specialIcon = card.id === 'green-reverse' ? reverseEffectIconUrl
+      : card.id === 'green-detective' ? detectiveCardIconUrl
+        : card.id === 'green-doppelganger' ? doppelgangerCardIconUrl
+          : card.id === 'green-mind-reading' ? mindReadingCardIconUrl
+            : null
+    if (specialIcon) {
+      const iconClass = card.id === 'green-reverse' ? 'klatschen-effect-icon klatschen-reverse-card-icon'
+        : card.id === 'green-doppelganger' ? 'klatschen-effect-icon klatschen-doppelganger-card-icon'
+          : card.id === 'green-mind-reading' ? 'klatschen-effect-icon klatschen-mind-reading-card-icon'
+          : 'klatschen-effect-icon'
+      return `<img class="${iconClass}" src="${specialIcon}" alt="" aria-hidden="true" draggable="false">`
+    }
+  }
   if (document.documentElement.dataset.themeChoice === 'green' && card.id.startsWith('double-clap')) {
     return `<img class="klatschen-effect-icon" src="${greenDoubleIconUrl}" alt="" aria-hidden="true" draggable="false">`
   }
@@ -259,13 +307,15 @@ function effectCardPriority(cardId: string) {
   if (cardId.startsWith('nose-clapper')) return 0
   if (cardId.startsWith('thumb-clapper')) return 1
   if (cardId.startsWith('double-clap')) return 2
-  if (cardId === 'clap-partner' || cardId === 'partner-status') return 3
-  if (cardId.startsWith('question-rule')) return 4
+  if (cardId === 'green-reverse') return 3
+  if (cardId === 'clap-partner' || cardId === 'partner-status') return 4
   return 5
 }
 
 function heldCardsMarkup() {
-  const cards: Array<string | null> = Array(5).fill(null)
+  const slotCardIds = ['nose-clapper-1', 'thumb-clapper-1', 'double-clap', 'green-reverse', 'clap-partner', 'question-rule']
+  const slotNames: EffectIconName[] = ['nose', 'thumb', 'double', 'reverse', 'partner', 'question-master']
+  const cards: Array<string | null> = Array(slotCardIds.length).fill(null)
   const visiblePlayers = [currentPlayer()]
   visiblePlayers.forEach((player) => {
     const stacks = player.heldCards.reduce<Array<{ card: KlatschenCard; count: number }>>((result, cardId) => {
@@ -291,10 +341,8 @@ function heldCardsMarkup() {
     const partnerNames = partners.map((partner) => partner.name).join(', ')
     cards[effectCardPriority('partner-status')] = `<button type="button" class="klatschen-held-preview" data-klatschen-held="partner-status" data-klatschen-owner="${escapeHtml(player.id)}" aria-label="Blobb-Partner: ${escapeHtml(partnerNames)}"><b class="klatschen-held-count" aria-hidden="true">${partners.length}</b>${effectIconMarkup('clap-partner', '', true)}</button>`
   })
-  const slotCardIds = ['nose-clapper-1', 'thumb-clapper-1', 'double-clap', 'clap-partner', 'question-rule']
-  const slotNames: EffectIconName[] = ['nose', 'thumb', 'double', 'partner', 'question-master']
   const content = cards.map((card, index) => `<div class="klatschen-effect-slot effect-${slotNames[index]}${card ? ' is-filled' : ''}">${card ?? `<span class="klatschen-effect-placeholder" aria-hidden="true">${effectIconMarkup(slotCardIds[index]!, '', true)}</span>`}</div>`).join('')
-  return `<section class="klatschen-held-cards" aria-label="Aktive Blobb-Karten und Zustände"><div>${content}</div></section>`
+  return `<section class="klatschen-held-cards has-six-slots" aria-label="Aktive Blobb-Karten und Zustände"><div>${content}</div></section>`
 }
 
 function heldCardDialogMarkup() {
@@ -308,6 +356,9 @@ function heldCardDialogMarkup() {
   const cardId = state.openedHeldCardId === 'partner-status' ? 'clap-partner' : state.openedHeldCardId
   const card = cardId ? klatschenCardMap.get(cardId) : undefined
   if (!card) return ''
+  if (cardId === 'green-reverse') {
+    return `<div class="klatschen-held-dialog-backdrop" data-klatschen-action="cancel-held"><article class="klatschen-held-dialog" role="dialog" aria-modal="true" aria-labelledby="held-card-title"><h2 id="held-card-title">Reverse-Karte</h2><span>${effectIconMarkup(card.id, 'klatschen-dialog-effect-icon')}</span><h3>${escapeHtml(card.title)}</h3><p>${escapeHtml(card.description)}</p><button class="game-button primary" data-klatschen-action="cancel-held">Schließen</button></article></div>`
+  }
   return `<div class="klatschen-held-dialog-backdrop" data-klatschen-action="cancel-held"><article class="klatschen-held-dialog" role="dialog" aria-modal="true" aria-labelledby="held-card-title"><h2 id="held-card-title">Blobb-Karte entfernen?</h2><span>${cardSymbolMarkup(card, 'klatschen-dialog-effect-icon')}</span><h3>${escapeHtml(card.title)}</h3><p>${escapeHtml(card.description)}</p><div><button class="game-button klatschen-cancel-remove" data-klatschen-action="cancel-held">Nein</button><button class="game-button primary" data-klatschen-action="remove-held">Ja</button></div></article></div>`
 }
 
@@ -318,7 +369,7 @@ function playersButtonMarkup() {
 function playersDialogMarkup() {
   if (!playersDialogOpen) return ''
   const rows = state.players.map((player) => {
-    const slots: Array<{ cardId: string; count: number } | null> = Array(5).fill(null)
+    const slots: Array<{ cardId: string; count: number } | null> = Array(6).fill(null)
     player.heldCards.forEach((cardId) => {
       const card = klatschenCardMap.get(cardId)
       if (!card || card.id === 'clap-partner') return
@@ -328,14 +379,14 @@ function playersDialogMarkup() {
       else slots[slot] = { cardId: card.id, count: 1 }
     })
     const partnerGroup = partnerGroupDisplay(player)
-    if (partnerGroup) slots[3] = { cardId: 'clap-partner', count: partnerGroup.size }
-    const slotNames: EffectIconName[] = ['nose', 'thumb', 'double', 'partner', 'question-master']
+    if (partnerGroup) slots[4] = { cardId: 'clap-partner', count: partnerGroup.size }
+    const slotNames: EffectIconName[] = ['nose', 'thumb', 'double', 'reverse', 'partner', 'question-master']
     const cards = slots.flatMap((entry, index) => {
       if (!entry) return []
       const count = entry.count
-      const countMarkup = count > 1 || (index === 3 && count === 1) ? `<b class="klatschen-held-count" aria-hidden="true">${count}</b>` : ''
-      const content = `<span class="klatschen-held-preview" aria-label="${escapeHtml(heldCardLabel(klatschenCardMap.get(entry.cardId)!))}${index === 3 ? `, ${count} Spieler` : count > 1 ? `, ${count} Karten` : ''}">${countMarkup}${effectIconMarkup(entry.cardId)}</span>`
-      const partnerGroupClass = index === 3 && partnerGroup ? ` partner-group-${partnerGroup.colorIndex}` : ''
+      const countMarkup = count > 1 || (index === 4 && count === 1) ? `<b class="klatschen-held-count" aria-hidden="true">${count}</b>` : ''
+      const content = `<span class="klatschen-held-preview" aria-label="${escapeHtml(heldCardLabel(klatschenCardMap.get(entry.cardId)!))}${index === 4 ? `, ${count} Spieler` : count > 1 ? `, ${count} Karten` : ''}">${countMarkup}${effectIconMarkup(entry.cardId)}</span>`
+      const partnerGroupClass = index === 4 && partnerGroup ? ` partner-group-${partnerGroup.colorIndex}` : ''
       return [`<div class="klatschen-effect-slot effect-${slotNames[index]} is-filled${partnerGroupClass}">${content}</div>`]
     }).join('')
     return `<section class="klatschen-player-card-row"><div class="klatschen-player-card-person">${avatarMarkup(player)}<strong class="player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></div><div class="klatschen-player-card-list">${cards}</div></section>`
@@ -344,11 +395,11 @@ function playersDialogMarkup() {
 }
 
 function isReviewableCard(cardId: string) {
-  return cardId.startsWith('thumb-clapper') || cardId.startsWith('nose-clapper') || cardId.startsWith('double-clap')
+  return cardId === 'green-reverse' || cardId.startsWith('thumb-clapper') || cardId.startsWith('nose-clapper') || cardId.startsWith('double-clap')
 }
 
 function usedCardsReviewMarkup() {
-  if (!state.usedCardsReviewPending || state.phase !== 'turn') return ''
+  if (!state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn') return ''
   const cards = currentPlayer().heldCards.map((id, index) => ({ card: klatschenCardMap.get(id), index }))
     .filter(({ card }) => card && isReviewableCard(card.id))
   if (!cards.length) return ''
@@ -361,8 +412,15 @@ function usedCardsReviewMarkup() {
   </section></div>`
 }
 
+function detectiveTaskReviewMarkup() {
+  if (!state.detectiveReviewPending || state.phase !== 'turn' || !currentPlayer().detectiveTask) return ''
+  const disabled = canControl() ? '' : 'disabled'
+  const task = currentPlayer().detectiveTask!.task
+  return `<div class="klatschen-held-dialog-backdrop"><section class="klatschen-held-dialog klatschen-detective-review" role="dialog" aria-modal="true" aria-labelledby="detective-review-title"><h2 id="detective-review-title">Hast du die Aufgabe geschafft?</h2><p class="klatschen-detective-review-task">${escapeHtml(task)}</p><p>Wenn niemand die Aufgabe benennen kann, blobben alle anderen <span class="klatschen-detective-review-highlight">dreimal</span>. Wurde sie erraten, blobbst du <span class="klatschen-detective-review-highlight">dreimal</span>.</p><div><button class="game-button primary" data-klatschen-action="detective-review-continue" ${disabled}>Weiter</button></div></section></div>`
+}
+
 function renderTurn() {
-  return `<section class="klatschen-play-screen">${circleMarkup()}<div class="klatschen-center-controls">${playerTurnMarkup()}<button class="game-button primary klatschen-draw-button" data-klatschen-action="draw" ${dealAnimationActive ? 'disabled' : ''}>Nächste Karte ziehen</button></div>${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}${usedCardsReviewMarkup()}</section>`
+  return `<section class="klatschen-play-screen">${circleMarkup()}<div class="klatschen-center-controls">${playerTurnMarkup()}<button class="game-button primary klatschen-draw-button" data-klatschen-action="draw" ${dealAnimationActive || state.detectiveReviewPending || state.usedCardsReviewPending ? 'disabled' : ''}>Nächste Karte ziehen</button></div>${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}${usedCardsReviewMarkup()}${detectiveTaskReviewMarkup()}</section>`
 }
 
 function drawnCardMarkup(card: KlatschenCard) {
@@ -371,9 +429,24 @@ function drawnCardMarkup(card: KlatschenCard) {
   const activeEffect = card.id === 'duel-thumb' ? null : effectIconName(card.id)
   const effectClass = activeEffect ? ` is-effect-card effect-${activeEffect}` : ''
   const ruleClass = card.type === 'temporary-rule' ? ' is-rule-card' : ''
+  const specialCardClass = card.id.startsWith('green-') ? ' is-green-special-card' : ''
   const backSymbol = document.documentElement.dataset.themeChoice === 'green' ? '<span><i>B</i>B</span>' : ''
   const player = currentPlayer()
-  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span><p>${escapeHtml(card.description)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
+  const prompt = card.id === 'green-mind-reading' && state.currentMindReadingQuestion
+    ? `<small class="klatschen-card-prompt">${escapeHtml(state.currentMindReadingQuestion)}</small>`
+    : ''
+  const detectiveButton = card.id === 'green-detective'
+    ? '<button type="button" class="game-button primary klatschen-detective-open" data-klatschen-action="detective-open">Aufgabe öffnen</button>'
+    : ''
+  const detectiveDescription = card.id === 'green-detective' && player.detectiveTask
+    ? `${card.description} Du hast ${player.detectiveTask.rounds} ${player.detectiveTask.rounds === 1 ? 'Runde' : 'Runden'} Zeit.`
+    : card.description
+  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
+}
+
+function detectiveTaskDialogMarkup() {
+  if (!state.openedDetectiveTask || !state.currentDetectiveTask) return ''
+  return `<div class="klatschen-detective-backdrop"><article class="klatschen-held-dialog klatschen-detective-dialog" role="dialog" aria-modal="true" aria-labelledby="detective-task-title"><h2 id="detective-task-title">Deine geheime Aufgabe</h2><p>${escapeHtml(state.currentDetectiveTask)}</p><button class="game-button primary" data-klatschen-action="detective-done">Fertig</button></article></div>`
 }
 
 function needsTarget(card: KlatschenCard) {
@@ -404,21 +477,27 @@ function renderCard() {
     ? '<button class="game-button primary klatschen-next-button klatschen-partner-select-button" data-klatschen-action="choose-partner">Partner wählen</button>'
     : '<button class="game-button primary klatschen-next-button" data-klatschen-action="next">Weiter</button>'
   const playerBehindCard = document.documentElement.dataset.themeChoice === 'green' ? `<div class="klatschen-center-controls">${playerTurnMarkup()}</div>` : ''
-  return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${drawnCardMarkup(card)}${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions">${targetMarkup(card)}</div>${nextButton}</section>`
+  return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${drawnCardMarkup(card)}${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions">${targetMarkup(card)}</div>${nextButton}${detectiveTaskDialogMarkup()}</section>`
 }
 
 function renderFinished() {
-  return `<section class="setup-panel setup-game-panel klatschen-summary"><div class="klatschen-summary-content"><div class="klatschen-summary-message"><h2>Spiel beendet</h2><p>Nochmal oder Feierabend?</p></div><div class="klatschen-summary-actions"><button class="game-button primary blobba-nav-action ipad-pwa-end-button" data-klatschen-action="restart">Neustarten</button><button class="game-button primary blobba-nav-action ipad-pwa-end-button" data-klatschen-action="exit">Beenden</button></div></div></section>`
+  return `<section class="setup-panel setup-game-panel klatschen-summary"><div class="klatschen-summary-content"><div class="klatschen-summary-message"><h2>Spiel beendet</h2><p>Nochmal oder Feierabend?</p></div><div class="klatschen-summary-actions"><button class="game-button primary blobba-nav-action ipad-pwa-end-button" data-klatschen-action="exit">Beenden</button><button class="game-button primary blobba-nav-action ipad-pwa-end-button" data-klatschen-action="restart">Neustarten</button></div></div></section>`
+}
+
+function addPlayerDrinks(playerIndex: number, amount: number) {
+  const player = state.players[playerIndex]
+  if (!player || amount <= 0) return
+  player.drinks += amount
 }
 
 function addDrinks(playerIndex: number, amount: number, includePartner = true) {
   const player = state.players[playerIndex]
   if (!player || amount <= 0) return
-  player.drinks += amount
+  addPlayerDrinks(playerIndex, amount)
   if (!includePartner) return
   new Set(player.partnerIds).forEach((partnerId) => {
-    const partner = state.players.find((item) => item.id === partnerId)
-    if (partner && partner.id !== player.id) partner.drinks += amount
+    const partnerIndex = state.players.findIndex((item) => item.id === partnerId)
+    if (partnerIndex >= 0 && partnerIndex !== playerIndex) addPlayerDrinks(partnerIndex, amount)
   })
 }
 
@@ -488,14 +567,36 @@ function playDrawSoundOnce() {
 }
 
 function drawCard() {
-  if (!canControl() || dealAnimationActive || state.usedCardsReviewPending || state.phase !== 'turn' || !state.remainingSlots.length) return
+  if (!canControl() || dealAnimationActive || state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn' || !state.remainingSlots.length) return
   const slotPosition = Math.floor(Math.random() * state.remainingSlots.length)
   state.drawnSlot = state.remainingSlots[slotPosition]!
   state.remainingSlots.splice(slotPosition, 1)
-  state.currentCardId = state.deck[state.drawIndex++] ?? null
+  const deckCardId = state.deck[state.drawIndex++] ?? null
+  if (deckCardId === 'vote-random') {
+    const voteCards = klatschenCardGroups.find(({ title }) => title === 'Abstimmung')?.cards ?? []
+    const usedVoteCardIds = state.usedVoteCardIds ??= []
+    const availableVoteCards = voteCards.filter(({ id }) => !usedVoteCardIds.includes(id))
+    const selectedVoteCard = shuffle(availableVoteCards)[0]
+    state.currentCardId = selectedVoteCard?.id ?? null
+    if (selectedVoteCard) usedVoteCardIds.push(selectedVoteCard.id)
+  }
+  else state.currentCardId = deckCardId
   state.selectedTargetIndex = null
+  state.currentDetectiveTask = null
+  state.currentMindReadingQuestion = null
+  state.openedDetectiveTask = false
   state.phase = 'card'
   const card = state.currentCardId ? klatschenCardMap.get(state.currentCardId) : undefined
+  if (card?.id === 'green-detective') {
+    state.usedDetectiveTaskIds ??= []
+    state.currentDetectiveTask = takeUnusedPrompt(greenDetectiveTasks, state.usedDetectiveTaskIds)
+    const rounds = state.players.length >= 5 ? 1 : 2
+    currentPlayer().detectiveTask = { task: state.currentDetectiveTask, turnsRemaining: rounds * state.players.length, rounds }
+  }
+  if (card?.id === 'green-mind-reading') {
+    state.usedMindReadingQuestionIds ??= []
+    state.currentMindReadingQuestion = takeUnusedPrompt(greenMindReadingQuestions, state.usedMindReadingQuestionIds)
+  }
   if (card) applyAutomaticDrinks(card)
   playDrawSoundOnce()
   render()
@@ -517,7 +618,7 @@ function selectTarget(index: number) {
 }
 
 function nextTurn() {
-  if (!canControl() || state.phase !== 'card') return
+  if (!canControl() || state.phase !== 'card' || state.openedDetectiveTask) return
   if (!state.remainingSlots.length) {
     state.phase = 'finished'
     playSound('game-finish')
@@ -525,12 +626,19 @@ function nextTurn() {
   else {
     state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length
     state.phase = 'turn'
-    state.usedCardsReviewPending = currentPlayer().heldCards.some(isReviewableCard)
+    state.players.forEach((player) => {
+      if (player.detectiveTask && player.detectiveTask.turnsRemaining > 0) player.detectiveTask.turnsRemaining -= 1
+    })
+    state.detectiveReviewPending = Boolean((currentPlayer().detectiveTask?.turnsRemaining ?? 1) <= 0)
+    state.usedCardsReviewPending = usedCardReviewEnabled() && currentPlayer().heldCards.some(isReviewableCard)
     playSound('player-change')
   }
   state.currentCardId = null
   state.drawnSlot = null
   state.selectedTargetIndex = null
+  state.currentDetectiveTask = null
+  state.currentMindReadingQuestion = null
+  state.openedDetectiveTask = false
   render()
   publish()
 }
@@ -605,6 +713,20 @@ function handleClick(event: Event) {
   }
   if (button.dataset.klatschenTarget !== undefined) return selectTarget(Number(button.dataset.klatschenTarget))
   const action = button.dataset.klatschenAction
+  if (action === 'detective-open' && canControl() && state.phase === 'card' && state.currentCardId === 'green-detective' && document.documentElement.dataset.themeChoice === 'green') {
+    state.openedDetectiveTask = true
+    playSound('ui-click'); render(); publish(); return
+  }
+  if (action === 'detective-done' && canControl() && state.phase === 'card') {
+    state.openedDetectiveTask = false
+    playSound('ui-confirm'); render(); publish(); return
+  }
+  if (action === 'detective-review-continue' && canControl() && state.phase === 'turn' && state.detectiveReviewPending && currentPlayer().detectiveTask) {
+    currentPlayer().detectiveTask = null
+    state.detectiveReviewPending = false
+    playSound('ui-confirm')
+    render(); publish(); return
+  }
   if (action === 'used-cards-confirm' && canControl() && state.phase === 'turn' && state.usedCardsReviewPending) {
     {
       const checked = [...(root?.querySelectorAll<HTMLInputElement>('[data-used-card-index]:checked') ?? [])]
@@ -639,14 +761,16 @@ function handleClick(event: Event) {
     playSound('remove-card')
     render(); publish()
   }
-  if (action === 'restart') { playSound('ui-back'); options.onLeave?.(); window.location.hash = 'klatschen-menu' }
+  if (action === 'restart') { playSound('ui-back'); options.onRestart?.(); options.onLeave?.(); window.location.hash = 'klatschen-menu' }
   if (action === 'exit') { playSound('ui-back'); options.onLeave?.(); window.location.hash = '' }
   if (button.dataset.action === 'back') { playSound('ui-back'); options.onLeave?.(); window.location.hash = '' }
 }
 
 function applyControls() {
-  if (!options.localPlayerId || canControl()) return
+  if (!options.localPlayerId) return
+  const canControlTurn = canControl()
   root?.querySelectorAll<HTMLButtonElement>('[data-klatschen-action], [data-klatschen-target], [data-klatschen-held]').forEach((button) => {
+    if (canControlTurn) return
     if (button.dataset.klatschenAction === 'players' || button.dataset.klatschenAction === 'close-players') return
     button.disabled = true
   })
@@ -860,6 +984,25 @@ export function getKlatschenState() {
   return structuredClone(state)
 }
 
+export function restartKlatschenGame() {
+  if (!root || !state.players.length) return
+  window.clearTimeout(revealTimer)
+  window.clearTimeout(dealTimer)
+  dealAudio.pause()
+  dealAudio.currentTime = 0
+  const players = state.players.map(({ id, name, avatar, avatarColor }) => ({ id, name, avatar, avatarColor }))
+  partnerGroupIdentityByPlayer.clear()
+  nextPartnerGroupIndex = 0
+  playersDialogOpen = false
+  dealAnimationActive = true
+  state = createState(players)
+  lastSoundedDrawIndex = state.drawIndex
+  lastAnimatedDrawIndex = 0
+  render()
+  playDealSequence()
+  publish()
+}
+
 export function applyKlatschenState(nextState: KlatschenGameState) {
   const previous = root ? structuredClone(state) : null
   const startsDeal = previous?.phase === 'rule' && nextState.phase === 'turn'
@@ -868,7 +1011,15 @@ export function applyKlatschenState(nextState: KlatschenGameState) {
   state.players.forEach((player) => {
     player.heldCards ??= []
     player.partnerIds ??= []
+    player.detectiveTask ??= null
   })
+  state.currentDetectiveTask ??= null
+  state.currentMindReadingQuestion ??= null
+  state.openedDetectiveTask ??= false
+  state.usedDetectiveTaskIds ??= []
+  state.usedMindReadingQuestionIds ??= []
+  state.usedVoteCardIds ??= []
+  state.detectiveReviewPending ??= false
   normalizePartnerGroups(state.players)
   state.openedHeldCardId ??= null
   state.openedHeldCardOwnerId ??= null
@@ -898,7 +1049,15 @@ export function mountKlatschen(target: HTMLElement, players: KlatschenPlayerSetu
   state.players.forEach((player) => {
     player.heldCards ??= []
     player.partnerIds ??= []
+    player.detectiveTask ??= null
   })
+  state.currentDetectiveTask ??= null
+  state.currentMindReadingQuestion ??= null
+  state.openedDetectiveTask ??= false
+  state.usedDetectiveTaskIds ??= []
+  state.usedMindReadingQuestionIds ??= []
+  state.usedVoteCardIds ??= []
+  state.detectiveReviewPending ??= false
   normalizePartnerGroups(state.players)
   state.openedHeldCardId ??= null
   state.openedHeldCardOwnerId ??= null
