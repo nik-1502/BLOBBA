@@ -411,26 +411,19 @@ function alignHomeHeaderButtons() {
   }
   if (!logo || buttons.length === 0 || logo.getBoundingClientRect().height === 0) return
   if (appTheme === 'green' && buttons.length === 2) {
+    const first = buttons[0].getBoundingClientRect()
+    const second = buttons[1].getBoundingClientRect()
     buttons.forEach((button) => button.style.removeProperty('top'))
     logo.style.transform = 'none'
     const logoRect = logo.getBoundingClientRect()
-    const first = buttons[0].getBoundingClientRect()
-    const second = buttons[1].getBoundingClientRect()
     const categories = app.querySelector<HTMLElement>('.categories-filter-button')
-    let matchingHeaderCenterY = logoRect.top + logoRect.height * 0.742
+    let matchingHeaderCenterY = (first.top + first.height / 2 + second.top + second.height / 2) / 2
     if (search && categories) {
       const searchRect = search.getBoundingClientRect()
       const categoriesRect = categories.getBoundingClientRect()
-      const searchCenterY = searchRect.top + searchRect.height / 2
-      const categoriesCenterY = categoriesRect.top + categoriesRect.height / 2
-      matchingHeaderCenterY = searchCenterY - (categoriesCenterY - searchCenterY)
-      if (appTheme === 'green' && window.matchMedia('(orientation: portrait)').matches) {
-        const homeGamesArea = app.querySelector<HTMLElement>('.home-page .home-games-area')
-        const translateParts = homeGamesArea ? getComputedStyle(homeGamesArea).translate.split(/\s+/) : []
-        const contentTranslateY = Number.parseFloat(translateParts.at(-1) ?? '0') || 0
-        // Keep the header independent from portrait-only movement of the content below it.
-        matchingHeaderCenterY += 16 - contentTranslateY
-      }
+      const currentGap = searchRect.top - Math.max(first.bottom, second.bottom)
+      const desiredGap = categoriesRect.top - searchRect.bottom
+      matchingHeaderCenterY += currentGap - desiredGap
     }
     // Keep the whole logo image centered at the same point as before its 5% enlargement.
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
