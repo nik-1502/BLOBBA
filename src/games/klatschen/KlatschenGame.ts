@@ -908,36 +908,31 @@ function fitLandscapeCardText() {
 
 function updateMiddleLayout() {
   fitLandscapeCardText()
-  if (document.documentElement.dataset.themeChoice === 'green' && window.matchMedia('(orientation: landscape)').matches) {
+  if (window.matchMedia('(orientation: landscape)').matches) {
     root?.querySelectorAll<HTMLElement>('.klatschen-card-circle, .klatschen-turn, .klatschen-draw-button, .klatschen-next-button, .klatschen-players-button, .klatschen-drawn-card').forEach((element) => element.style.removeProperty('top'))
-    root?.querySelectorAll<HTMLElement>('.klatschen-turn > .klatschen-avatar').forEach((element) => {
-      element.style.removeProperty('width')
-      element.style.removeProperty('height')
-    })
+    const avatar = root?.querySelector<HTMLElement>('.klatschen-turn > .klatschen-avatar')
+    avatar?.style.removeProperty('width')
+    avatar?.style.removeProperty('height')
     root?.querySelector<HTMLElement>('.klatschen-turn')?.style.removeProperty('bottom')
-    const standalone = document.documentElement.classList.contains('is-standalone')
-    if (standalone) root?.querySelector<HTMLElement>('.klatschen-turn > strong')?.style.removeProperty('font-size')
-    else fitCurrentPlayerDisplay()
+    fitCurrentPlayerDisplay()
     const screen = root?.querySelector<HTMLElement>('.klatschen-play-screen, .klatschen-card-screen')
     const turn = screen?.querySelector<HTMLElement>('.klatschen-turn')
     const controls = turn?.parentElement
     const button = screen?.querySelector<HTMLElement>('.klatschen-draw-button, .klatschen-next-button')
     const effectSlots = screen?.querySelectorAll<HTMLElement>('.klatschen-held-cards .klatschen-effect-slot')
-    if (turn && controls && button && effectSlots?.length) {
+    const name = turn?.querySelector<HTMLElement>(':scope > strong')
+    if (turn && controls && button && effectSlots?.length && avatar && name) {
       const slotsBottom = Math.max(...Array.from(effectSlots, (slot) => slot.getBoundingClientRect().bottom))
       const buttonTop = button.getBoundingClientRect().top
       const controlsRect = controls.getBoundingClientRect()
       turn.style.top = `${slotsBottom - controlsRect.top}px`
       turn.style.bottom = `${controlsRect.bottom - buttonTop}px`
-      const avatar = turn.querySelector<HTMLElement>(':scope > .klatschen-avatar')
-      const name = turn.querySelector<HTMLElement>(':scope > strong')
-      if (avatar && name && !standalone) {
-        const gap = Number.parseFloat(getComputedStyle(turn).rowGap) || 0
-        const availableAvatarHeight = Math.max(0, buttonTop - slotsBottom - name.getBoundingClientRect().height - gap)
-        const avatarSize = Math.min(avatar.getBoundingClientRect().width, availableAvatarHeight)
-        avatar.style.width = `${avatarSize}px`
-        avatar.style.height = `${avatarSize}px`
-      }
+      const gap = Number.parseFloat(getComputedStyle(turn).rowGap) || 0
+      const availableGroupHeight = Math.max(0, buttonTop - slotsBottom)
+      const availableAvatarHeight = Math.max(0, availableGroupHeight - name.getBoundingClientRect().height - gap)
+      const avatarSize = Math.min(avatar.getBoundingClientRect().width, availableAvatarHeight)
+      avatar.style.width = `${avatarSize}px`
+      avatar.style.height = `${avatarSize}px`
     }
     return
   }

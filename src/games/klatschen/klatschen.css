@@ -142,9 +142,11 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-drawn-player strong { color: var(--player-name-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .klatschen-drawn-front h2 { margin: 0; color: #6d45c4; font-size: clamp(1.2rem, 3.5vw, 1.8rem); }
 .klatschen-card-symbol { display: grid; width: var(--card-symbol-size); height: var(--card-symbol-size); margin-top: var(--card-content-gap); flex: 0 0 var(--card-symbol-size); place-items: center; font-size: var(--card-symbol-size); line-height: var(--card-symbol-size); }
+.klatschen-drawn-card.effect-reverse .klatschen-card-symbol { margin-block: auto; }
 .klatschen-card-symbol .klatschen-effect-icon { width: 100%; height: 100%; }
 .klatschen-dialog-effect-icon { width: clamp(64px,14vw,88px); height: clamp(64px,14vw,88px); }
 .klatschen-drawn-front p { margin: var(--card-content-gap) 0 0; font-size: clamp(.88rem, 2.4vw, 1.1rem); font-weight: 700; line-height: 1.25; }
+.klatschen-drawn-card.effect-reverse .klatschen-drawn-front p { margin-top: 0; }
 .klatschen-drawn-front small { margin-top: clamp(4px,.8dvh,7px); color: #6d45c4; font-size: clamp(.7rem,1.8vw,.9rem); font-weight: 800; line-height: 1.15; }
 .klatschen-drawn-front .klatschen-card-prompt { margin-top: 4px; color: #082f68; font-size: clamp(.78rem,2vw,1rem); font-weight: 900; line-height: 1.15; }
 .klatschen-amount { color: #b92e4b; font-size: clamp(1.12rem, 3vw, 1.5rem); }
