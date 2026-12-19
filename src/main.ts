@@ -424,6 +424,13 @@ function alignHomeHeaderButtons() {
       const searchCenterY = searchRect.top + searchRect.height / 2
       const categoriesCenterY = categoriesRect.top + categoriesRect.height / 2
       matchingHeaderCenterY = searchCenterY - (categoriesCenterY - searchCenterY)
+      if (appTheme === 'green' && window.matchMedia('(orientation: portrait)').matches) {
+        const homeGamesArea = app.querySelector<HTMLElement>('.home-page .home-games-area')
+        const translateParts = homeGamesArea ? getComputedStyle(homeGamesArea).translate.split(/\s+/) : []
+        const contentTranslateY = Number.parseFloat(translateParts.at(-1) ?? '0') || 0
+        // Keep the header independent from portrait-only movement of the content below it.
+        matchingHeaderCenterY += 16 - contentTranslateY
+      }
     }
     // Keep the whole logo image centered at the same point as before its 5% enlargement.
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
