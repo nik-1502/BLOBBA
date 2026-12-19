@@ -1249,7 +1249,7 @@ html[data-theme-choice='green'] :is(#busfahrer-game, #klatschen-game) .busfahrer
 
 html[data-theme-choice='green'] .home-page .hero-logo {
   filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .68));
-  scale: 1.155;
+  scale: 1.2243;
   transform-origin: center;
 }
 

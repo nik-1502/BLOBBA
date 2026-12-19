@@ -425,10 +425,10 @@ function alignHomeHeaderButtons() {
       const desiredGap = categoriesRect.top - searchRect.bottom
       matchingHeaderCenterY += currentGap - desiredGap
     }
-    // Keep the whole logo image centered at the same point as before its 5% enlargement.
+    // Keep the whole logo image centered at the same point as before its 6% enlargement.
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
-    const previousLogoWidth = logoRect.width / 1.05
-    const previousLogoHeight = logoRect.height / 1.05
+    const previousLogoWidth = logoRect.width / 1.06
+    const previousLogoHeight = logoRect.height / 1.06
     const previousCenterX = buttonCenterX + previousLogoWidth * (0.5 - 1098 / 2172)
     const previousCenterY = matchingHeaderCenterY + previousLogoHeight * (0.5 - 0.742)
     const currentCenterX = logoRect.left + logoRect.width / 2
