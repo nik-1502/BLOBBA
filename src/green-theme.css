@@ -1255,6 +1255,6 @@ html[data-theme-choice='green'] .home-page .hero-logo {
 
 @media (orientation: portrait) {
   html[data-theme-choice='green'] .home-page .home-games-area {
-    translate: 0 10px;
+    translate: 0 16px;
   }
 }
