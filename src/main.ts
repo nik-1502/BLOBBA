@@ -428,17 +428,15 @@ function alignHomeHeaderButtons() {
     // Keep the whole logo image centered at the same point as before its 6% enlargement.
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
     const previousLogoWidth = logoRect.width / 1.06
-    const previousLogoHeight = logoRect.height / 1.06
     const previousCenterX = buttonCenterX + previousLogoWidth * (0.5 - 1098 / 2172)
-    const previousCenterY = matchingHeaderCenterY + previousLogoHeight * (0.5 - 0.742)
     const currentCenterX = logoRect.left + logoRect.width / 2
-    const currentCenterY = logoRect.top + logoRect.height / 2
-    logo.style.transform = `translate(${previousCenterX - currentCenterX}px, ${previousCenterY - currentCenterY}px)`
     buttons.forEach((button) => {
       const parent = button.offsetParent as HTMLElement | null
       const parentTop = parent?.getBoundingClientRect().top ?? 0
       button.style.top = `${matchingHeaderCenterY - parentTop - button.offsetHeight / 2}px`
     })
+    const buttonsBottom = Math.max(...Array.from(buttons, (button) => button.getBoundingClientRect().bottom))
+    logo.style.transform = `translate(${previousCenterX - currentCenterX}px, ${buttonsBottom - logoRect.bottom}px)`
     return
   }
   const logoRect = logo.getBoundingClientRect()
