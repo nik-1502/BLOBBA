@@ -416,9 +416,8 @@ function alignHomeHeaderButtons() {
     const logoRect = logo.getBoundingClientRect()
     const first = buttons[0].getBoundingClientRect()
     const second = buttons[1].getBoundingClientRect()
-    const letteringCenterY = logoRect.top + logoRect.height * 0.742
     const categories = app.querySelector<HTMLElement>('.categories-filter-button')
-    let matchingHeaderCenterY = letteringCenterY
+    let matchingHeaderCenterY = logoRect.top + logoRect.height * 0.742
     if (search && categories) {
       const searchRect = search.getBoundingClientRect()
       const categoriesRect = categories.getBoundingClientRect()
@@ -426,11 +425,15 @@ function alignHomeHeaderButtons() {
       const categoriesCenterY = categoriesRect.top + categoriesRect.height / 2
       matchingHeaderCenterY = searchCenterY - (categoriesCenterY - searchCenterY)
     }
-    // Keep the logo centered horizontally, but align the visible BLOBBA lettering
-    // (not the mascot above it) with the shared vertical center of both buttons.
-    const artworkCenterX = logoRect.left + logoRect.width * (1098 / 2172)
+    // Keep the whole logo image centered at the same point as before its 5% enlargement.
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
-    logo.style.transform = `translate(${buttonCenterX - artworkCenterX}px, ${matchingHeaderCenterY - letteringCenterY}px)`
+    const previousLogoWidth = logoRect.width / 1.05
+    const previousLogoHeight = logoRect.height / 1.05
+    const previousCenterX = buttonCenterX + previousLogoWidth * (0.5 - 1098 / 2172)
+    const previousCenterY = matchingHeaderCenterY + previousLogoHeight * (0.5 - 0.742)
+    const currentCenterX = logoRect.left + logoRect.width / 2
+    const currentCenterY = logoRect.top + logoRect.height / 2
+    logo.style.transform = `translate(${previousCenterX - currentCenterX}px, ${previousCenterY - currentCenterY}px)`
     buttons.forEach((button) => {
       const parent = button.offsetParent as HTMLElement | null
       const parentTop = parent?.getBoundingClientRect().top ?? 0
