@@ -1905,3 +1905,38 @@ html.is-standalone #app > .busfahrer-page.player-selection-page::after {
     will-change: opacity;
   }
 }
+
+/* Blobben selection header mirrors the in-game header geometry. */
+.player-selection-page.player-selection-blobben .setup-title {
+  top: calc(-1 * var(--blobba-nav-action-height));
+  min-height: var(--blobba-nav-action-height);
+  font-size: clamp(1.15rem, 4.2vw, 3rem) !important;
+}
+
+.player-selection-page.player-selection-blobben .bus-back {
+  border-color: rgba(255, 255, 255, .76);
+  background: linear-gradient(180deg, rgba(72, 61, 58, .86), rgba(38, 32, 31, .88));
+  box-shadow: var(--blobba-shadow-soft), inset 0 1px rgba(255, 255, 255, .13);
+}
+
+.player-selection-page.player-selection-blobben .selection-utility-actions {
+  width: var(--blobba-nav-action-width);
+  height: var(--blobba-nav-action-height);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.player-selection-page.player-selection-blobben .selection-utility-button {
+  width: auto;
+  height: 100%;
+  min-width: 0;
+  padding: 8px;
+  border-radius: var(--blobba-nav-action-radius);
+  flex: 1 1 0;
+}
+
+@media (max-width: 680px) {
+  .player-selection-page.player-selection-blobben .setup-title {
+    font-size: clamp(1rem, 5vw, 1.55rem) !important;
+  }
+}
