@@ -41,7 +41,7 @@ import heroLogo from './assets/überschrift/blobba-logo-clean-outlined.png'
 import heroLogoNeon from './assets/überschrift/blobba-logo-neon-original.png'
 import heroLogoNeonMobile from './assets/überschrift/blobba-logo-neon-mobile.png'
 import heroLogoNeonNew from './assets/überschrift bild/2ebf5e57-5e17-4282-ab95-d4ab0df2624c.png'
-import heroLogoGreen from './assets/überschrift bild/Glänzendes BLOBBA-Bubble-Logo.png'
+import heroLogoGreenTest from './assets/überschrift bild/74c61f57-a1fb-48b6-aef8-5bba37f93b4d.png'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 startLocalization()
@@ -395,20 +395,18 @@ function alignHomeHeaderButtons() {
   const buttons = app.querySelectorAll<HTMLButtonElement>('.home-page .home-profile-button')
   if (!logo || buttons.length === 0 || logo.getBoundingClientRect().height === 0) return
   if (appTheme === 'green' && buttons.length === 2) {
+    buttons.forEach((button) => button.style.removeProperty('top'))
     logo.style.transform = 'none'
     const logoRect = logo.getBoundingClientRect()
     const first = buttons[0].getBoundingClientRect()
     const second = buttons[1].getBoundingClientRect()
-    // Center the visible artwork, whose transparent margins are not quite symmetric.
+    // Keep the logo centered horizontally, but align the visible BLOBBA lettering
+    // (not the mascot above it) with the shared vertical center of both buttons.
     const artworkCenterX = logoRect.left + logoRect.width * (1098 / 2172)
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
-    const artworkCenterY = logoRect.top + logoRect.height * (370 / 724)
-    logo.style.transform = `translateX(${buttonCenterX - artworkCenterX}px)`
-    buttons.forEach((button) => {
-      const parent = button.offsetParent as HTMLElement | null
-      const parentTop = parent?.getBoundingClientRect().top ?? 0
-      button.style.top = `${artworkCenterY - parentTop - button.offsetHeight / 2}px`
-    })
+    const letteringCenterY = logoRect.top + logoRect.height * 0.742
+    const buttonCenterY = (first.top + first.height / 2 + second.top + second.height / 2) / 2
+    logo.style.transform = `translate(${buttonCenterX - artworkCenterX}px, ${buttonCenterY - letteringCenterY}px)`
     return
   }
   const logoRect = logo.getBoundingClientRect()
@@ -1375,7 +1373,7 @@ function renderHome() {
     <header class="hero-header">
       ${usesNewDarkStyle()
         ? `<picture class="hero-logo-picture hero-logo-picture-new">
-            <img class="hero-logo" src="${appTheme === 'green' ? heroLogoGreen : heroLogoNeonNew}" alt="BLOBBA">
+            <img class="hero-logo" src="${appTheme === 'green' ? heroLogoGreenTest : heroLogoNeonNew}" alt="BLOBBA">
           </picture>`
         : appTheme === 'neon'
         ? `<picture class="hero-logo-picture">
