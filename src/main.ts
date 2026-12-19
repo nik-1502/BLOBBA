@@ -393,6 +393,22 @@ try { window.screen.orientation?.unlock?.() } catch { /* Unsupported on some bro
 function alignHomeHeaderButtons() {
   const logo = app.querySelector<HTMLImageElement>('.home-page .hero-logo')
   const buttons = app.querySelectorAll<HTMLButtonElement>('.home-page .home-profile-button')
+  const search = app.querySelector<HTMLElement>('.home-page .game-search')
+  if (buttons.length === 2 && search) {
+    const searchRect = search.getBoundingClientRect()
+    const settingsButton = app.querySelector<HTMLButtonElement>('.home-page .home-settings-button')
+    const userButton = app.querySelector<HTMLButtonElement>('.home-page .home-user-button')
+    const settingsParent = settingsButton?.offsetParent as HTMLElement | null
+    const userParent = userButton?.offsetParent as HTMLElement | null
+    if (settingsButton && settingsParent) {
+      settingsButton.style.left = `${searchRect.left - settingsParent.getBoundingClientRect().left}px`
+      settingsButton.style.right = 'auto'
+    }
+    if (userButton && userParent) {
+      userButton.style.right = `${userParent.getBoundingClientRect().right - searchRect.right}px`
+      userButton.style.left = 'auto'
+    }
+  }
   if (!logo || buttons.length === 0 || logo.getBoundingClientRect().height === 0) return
   if (appTheme === 'green' && buttons.length === 2) {
     buttons.forEach((button) => button.style.removeProperty('top'))
@@ -401,7 +417,6 @@ function alignHomeHeaderButtons() {
     const first = buttons[0].getBoundingClientRect()
     const second = buttons[1].getBoundingClientRect()
     const letteringCenterY = logoRect.top + logoRect.height * 0.742
-    const search = app.querySelector<HTMLElement>('.game-search')
     const categories = app.querySelector<HTMLElement>('.categories-filter-button')
     let matchingHeaderCenterY = letteringCenterY
     if (search && categories) {
