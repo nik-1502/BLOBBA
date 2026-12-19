@@ -400,13 +400,27 @@ function alignHomeHeaderButtons() {
     const logoRect = logo.getBoundingClientRect()
     const first = buttons[0].getBoundingClientRect()
     const second = buttons[1].getBoundingClientRect()
+    const letteringCenterY = logoRect.top + logoRect.height * 0.742
+    const search = app.querySelector<HTMLElement>('.game-search')
+    const categories = app.querySelector<HTMLElement>('.categories-filter-button')
+    let matchingHeaderCenterY = letteringCenterY
+    if (search && categories) {
+      const searchRect = search.getBoundingClientRect()
+      const categoriesRect = categories.getBoundingClientRect()
+      const searchCenterY = searchRect.top + searchRect.height / 2
+      const categoriesCenterY = categoriesRect.top + categoriesRect.height / 2
+      matchingHeaderCenterY = searchCenterY - (categoriesCenterY - searchCenterY)
+    }
     // Keep the logo centered horizontally, but align the visible BLOBBA lettering
     // (not the mascot above it) with the shared vertical center of both buttons.
     const artworkCenterX = logoRect.left + logoRect.width * (1098 / 2172)
     const buttonCenterX = (first.left + first.width / 2 + second.left + second.width / 2) / 2
-    const letteringCenterY = logoRect.top + logoRect.height * 0.742
-    const buttonCenterY = (first.top + first.height / 2 + second.top + second.height / 2) / 2
-    logo.style.transform = `translate(${buttonCenterX - artworkCenterX}px, ${buttonCenterY - letteringCenterY}px)`
+    logo.style.transform = `translate(${buttonCenterX - artworkCenterX}px, ${matchingHeaderCenterY - letteringCenterY}px)`
+    buttons.forEach((button) => {
+      const parent = button.offsetParent as HTMLElement | null
+      const parentTop = parent?.getBoundingClientRect().top ?? 0
+      button.style.top = `${matchingHeaderCenterY - parentTop - button.offsetHeight / 2}px`
+    })
     return
   }
   const logoRect = logo.getBoundingClientRect()
