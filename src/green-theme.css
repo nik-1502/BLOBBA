@@ -108,6 +108,7 @@ html[data-theme-choice='green'] .home-page :is(.blobfahrer-home-button, .klatsch
   --game-tile-image-inset: calc(var(--game-tile-turquoise-width) + var(--game-tile-turquoise-width) - 2px);
   border: var(--game-tile-orange-width) solid var(--game-tile-orange-color);
   border-radius: var(--game-tile-radius);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .68));
 }
 
 html[data-theme-choice='green'].is-standalone .home-page :is(.blobfahrer-home-button, .klatschen-home-button),
