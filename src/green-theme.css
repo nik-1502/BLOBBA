@@ -651,7 +651,7 @@ html[data-theme-choice='green'] :is(.player-selection-busfahrer, .player-selecti
 }
 
 html[data-theme-choice='green'] .player-selection-blobben .setup-title::after {
-  top: calc(50% - 2px);
+  content: none;
   width: min(110%, calc(100% + 12px));
   height: clamp(48px, 12.5vw, 72px);
   background-image: url('./assets/blobben bild/Glossy 3D-Bubble-Schriftzug BLOBBEN.png');
@@ -678,9 +678,16 @@ html[data-theme-choice='green'] :is(#busfahrer-game .busfahrer-game-title, #klat
 }
 
 html[data-theme-choice='green'] #klatschen-game .busfahrer-header h1 {
-  top: calc(50% + 2px);
+  top: calc(50% - 4px);
   width: min(110%, calc(100% + 12px));
   height: clamp(48px, 12.5vw, 72px);
+}
+
+html[data-theme-choice='green'] .player-selection-blobben .bus-back {
+  border-color: rgba(220, 83, 83, .7);
+  color: #fff;
+  background: linear-gradient(180deg, rgba(111, 49, 47, .96), rgba(70, 31, 31, .98));
+  box-shadow: 0 8px 18px rgba(73, 15, 15, .25), inset 0 1px rgba(255, 255, 255, .08);
 }
 
 html[data-theme-choice='green'] #busfahrer-game .busfahrer-game-title {
