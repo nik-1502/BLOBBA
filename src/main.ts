@@ -439,7 +439,7 @@ function alignHomeHeaderButtons() {
     // The existing alignment cancels the CSS offset; apply the requested lift
     // afterward, accounting for the logo's separate scale.
     const logoScale = logo.offsetHeight ? logoRect.height / logo.offsetHeight : 1
-    logo.style.transform = `translate(${previousCenterX - currentCenterX}px, ${buttonsBottom - logoRect.bottom - 10 / logoScale}px)`
+    logo.style.transform = `translate(${previousCenterX - currentCenterX}px, ${buttonsBottom - logoRect.bottom - 7 / logoScale}px)`
     return
   }
   const logoRect = logo.getBoundingClientRect()
