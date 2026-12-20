@@ -284,6 +284,15 @@ html[data-theme-choice='green'] .busfahrer-page:not(.player-selection-page) .gam
   box-shadow: var(--green-shadow);
 }
 
+/* Override the more specific neon selection rule with the in-game button style. */
+html[data-theme-choice='green'] .busfahrer-page.player-selection-blobben .bus-back,
+html[data-theme-choice='green'] #klatschen-game .busfahrer-header .bus-back {
+  border-color: var(--green-border);
+  background: var(--green-button);
+  box-shadow: var(--green-shadow);
+  color: #fff;
+}
+
 html[data-theme-choice='green'] .busfahrer-page.player-selection-page :is(.setup-mode-switch .is-active, .game-button.primary),
 html[data-theme-choice='green'] .busfahrer-page:not(.player-selection-page) .game-button.primary:not(.choice-red):not(.choice-blue):not(.choice-heart):not(.choice-diamond):not(.choice-star):not(.choice-moon):not(.choice-higher):not(.choice-lower):not(.choice-inside):not(.choice-outside):not(.choice-equal):not([data-action='back']):not([data-klatschen-action='exit']) {
   border-color: #13cfc0;
