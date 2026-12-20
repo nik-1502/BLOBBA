@@ -692,6 +692,7 @@ html[data-theme-choice='green'] .player-selection-blobben .bus-back {
 
 html[data-theme-choice='green'] .home-page .hero-logo {
   transform: translateY(-12px) scale(1.08);
+  translate: 0 -10px;
 }
 
 html[data-theme-choice='green'] #busfahrer-game .busfahrer-game-title {
