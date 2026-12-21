@@ -123,7 +123,7 @@ function showBlobbenExitMenu(trigger: HTMLButtonElement) {
   const restartDisabled = setupMode === 'online' && Boolean(onlineGroup.groupId) && !onlineGroup.isHost
   backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-exit-title">
     <h2 id="blobben-exit-title">Was möchtest du tun?</h2>
-    <div class="blobben-menu-actions"><button type="button" class="game-button primary" data-blobben-restart ${restartDisabled ? 'disabled' : ''}>Neu starten</button><button type="button" class="game-button" data-blobben-exit>Spiel beenden</button><button type="button" class="game-button" data-blobben-cancel>Abbrechen</button></div>
+    <div class="blobben-menu-actions"><button type="button" class="game-button" data-blobben-exit>Spiel beenden</button><button type="button" class="game-button primary" data-blobben-restart ${restartDisabled ? 'disabled' : ''}>Neu starten</button><button type="button" class="game-button" data-blobben-cancel>Abbrechen</button></div>
     ${restartDisabled ? '<p class="blobben-menu-hint">Nur der Host kann das Online-Spiel neu starten.</p>' : ''}
   </section>`
   app.append(backdrop)

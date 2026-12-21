@@ -82,6 +82,7 @@ html[data-theme-choice='green'] .blobben-menu-actions { display: grid; width: 10
 html[data-theme-choice='green'] .blobben-menu-actions-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-theme-choice='green'] .blobben-game-menu .game-button { grid-column: auto; width: 100%; min-width: 0; min-height: 44px; border-color: var(--green-border); color: #fff; background: var(--green-button); }
 html[data-theme-choice='green'] .blobben-game-menu .game-button.primary { border-color: var(--green-violet-border); background: var(--green-violet); }
+html[data-theme-choice='green'] .blobben-game-menu .game-button[data-blobben-exit] { border-color: #e57a88; background: linear-gradient(180deg, #ce4961, #9e263f); }
 html[data-theme-choice='green'] .blobben-game-menu .game-button:disabled { opacity: .4; cursor: not-allowed; }
 html[data-theme-choice='green'] .blobben-settings-backdrop .blobben-used-card-setting { margin: 0; text-align: left; }
 html[data-theme-choice='green'] .blobben-menu-hint { color: #c6e5e2; font-size: .85rem; }
