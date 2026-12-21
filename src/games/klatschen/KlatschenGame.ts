@@ -430,6 +430,7 @@ function drawnCardMarkup(card: KlatschenCard) {
   const effectClass = activeEffect ? ` is-effect-card effect-${activeEffect}` : ''
   const ruleClass = card.type === 'temporary-rule' ? ' is-rule-card' : ''
   const specialCardClass = card.id.startsWith('green-') ? ' is-green-special-card' : ''
+  const newCardClass = ['green-reverse', 'green-detective', 'green-doppelganger', 'green-mind-reading'].includes(card.id) ? ' is-new-card' : ''
   const backSymbol = document.documentElement.dataset.themeChoice === 'green' ? '<span><i>B</i>B</span>' : ''
   const player = currentPlayer()
   const prompt = card.id === 'green-mind-reading' && state.currentMindReadingQuestion
@@ -441,7 +442,7 @@ function drawnCardMarkup(card: KlatschenCard) {
   const detectiveDescription = card.id === 'green-detective' && player.detectiveTask
     ? `${card.description} Du hast ${player.detectiveTask.rounds} ${player.detectiveTask.rounds === 1 ? 'Runde' : 'Runden'} Zeit.`
     : card.description
-  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
+  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}${newCardClass}" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
 }
 
 function detectiveTaskDialogMarkup() {
