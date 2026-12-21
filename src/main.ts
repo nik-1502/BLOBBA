@@ -2,7 +2,7 @@ import './style.css'
 import { isStandaloneApp, loadInitialTheme, saveWebAppTheme, type AppTheme } from './themePreference.ts'
 import { appLanguage, setAppLanguage, startLocalization } from './localization.ts'
 import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
-import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState } from './games/klatschen/KlatschenGame.ts'
+import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState, type KlatschenPlayer } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
 import { avatarColor, avatarOptions, avatarSource, avatarVisualMarkup } from './profiles.ts'
 import { getSoundSettings, playActionSound, playSound, setSoundEffectsEnabled, setSoundEffectsVolume } from './audio/audioManager.ts'
@@ -64,6 +64,10 @@ document.addEventListener('click', (event) => {
   event.stopImmediatePropagation()
   const isExit = navButton.dataset.action === 'back' || navButton.dataset.klatschenAction === 'exit'
   const targetHash = isExit ? '' : activeGame === 'busfahrer' ? `${activeGame}-${setupMode}` : `${activeGame}-menu`
+  if (appTheme === 'green' && game.id === 'klatschen-game' && isExit && navButton.dataset.action === 'back') {
+    showBlobbenExitMenu(navButton)
+    return
+  }
   if (appTheme === 'green') {
     showGameLeaveConfirmation(navButton, isExit, targetHash)
     return
@@ -108,6 +112,146 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
     }
   })
   cancel.focus({ preventScroll: true })
+}
+
+function showBlobbenExitMenu(trigger: HTMLButtonElement) {
+  if (app.querySelector('.game-leave-backdrop')) return
+  playSound('ui-click')
+  const backdrop = document.createElement('div')
+  backdrop.className = 'game-leave-backdrop blobben-game-menu'
+  const restartDisabled = setupMode === 'online' && Boolean(onlineGroup.groupId) && !onlineGroup.isHost
+  backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-exit-title">
+    <h2 id="blobben-exit-title">Was möchtest du tun?</h2>
+    <div class="blobben-menu-actions"><button type="button" class="game-button primary" data-blobben-restart ${restartDisabled ? 'disabled' : ''}>Neu starten</button><button type="button" class="game-button" data-blobben-exit>Spiel beenden</button><button type="button" class="game-button" data-blobben-cancel>Abbrechen</button></div>
+    ${restartDisabled ? '<p class="blobben-menu-hint">Nur der Host kann das Online-Spiel neu starten.</p>' : ''}
+  </section>`
+  app.append(backdrop)
+  const close = () => { backdrop.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }) }
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.addEventListener('click', close)
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-restart]')!.addEventListener('click', () => { backdrop.remove(); restartBlobbenInPlace() })
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-exit]')!.addEventListener('click', () => { backdrop.remove(); playSound('ui-back'); void navigateWithHorizontalSlide('', 'back') })
+  backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); close() } else trapBlobbenMenuFocus(event, backdrop) })
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.focus({ preventScroll: true })
+}
+
+function trapBlobbenMenuFocus(event: KeyboardEvent, backdrop: HTMLElement) {
+  if (event.key !== 'Tab') return
+  const controls = [...backdrop.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled)')]
+  if (!controls.length) return
+  const first = controls[0]!
+  const last = controls[controls.length - 1]!
+  if (event.shiftKey && (document.activeElement === first || !backdrop.contains(document.activeElement))) { event.preventDefault(); last.focus() }
+  else if (!event.shiftKey && (document.activeElement === last || !backdrop.contains(document.activeElement))) { event.preventDefault(); first.focus() }
+}
+
+function showBlobbenSettingsMenu() {
+  if (app.querySelector('.blobben-settings-backdrop')) return
+  const game = app.querySelector<HTMLElement>('#klatschen-game')
+  if (!game) return
+  const trigger = game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]')
+  const backdrop = document.createElement('div')
+  backdrop.className = 'game-leave-backdrop blobben-game-menu blobben-settings-backdrop'
+  let view: 'menu' | 'players' | 'rules' = 'menu'
+  let draftPlayers: KlatschenPlayer[] = []
+  let error = ''
+  const isOnline = setupMode === 'online' && Boolean(onlineGroup.groupId)
+  const close = () => { backdrop.remove(); (trigger?.isConnected ? trigger : game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]'))?.focus({ preventScroll: true }) }
+  const draw = () => {
+    let content = ''
+    if (view === 'menu') {
+      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler hinzufügen oder entfernen</button><button type="button" class="game-button" data-menu-view="rules">Spieleinstellungen</button><button type="button" class="game-button" data-menu-close>Schließen</button></div>`
+    } else if (view === 'rules') {
+      const checked = localStorage.getItem('blobba-blobben-used-card-review') !== 'false'
+      content = `<h2 id="blobben-settings-title">Spieleinstellungen</h2><label class="blobben-menu-toggle"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" data-menu-used-review ${checked ? 'checked' : ''}></label><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
+    } else if (isOnline) {
+      content = `<h2 id="blobben-settings-title">Mitspieler</h2><p>Das Hinzufügen und Entfernen von Online-Mitspielern ist während der Partie hier noch nicht verfügbar.</p><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
+    } else {
+      const current = getKlatschenState()
+      const currentId = current.players[current.currentPlayerIndex]?.id
+      const locked = current.phase === 'card' || current.detectiveReviewPending || current.usedCardsReviewPending
+      const rows = draftPlayers.map((player, index) => {
+        const selectedAvatar = avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? ''
+        const cannotRemove = draftPlayers.length <= 1 || (locked && player.id === currentId)
+        return `<div class="blobben-menu-player"><span class="blobben-menu-avatar" style="--avatar-ring:${escapeHtml(player.avatarColor)}">${player.avatar ? `<img src="${escapeHtml(player.avatar)}" alt="">` : '👤'}</span><input data-menu-player-name="${index}" maxlength="24" aria-label="Name Spieler ${index + 1}" value="${escapeHtml(player.name)}"><select data-menu-player-avatar="${index}" aria-label="Profilbild Spieler ${index + 1}"><option value="">Standardbild</option>${avatarOptions.map((avatar) => `<option value="${escapeHtml(avatar.id)}" ${avatar.id === selectedAvatar ? 'selected' : ''}>${escapeHtml(avatar.label)}</option>`).join('')}</select><button type="button" class="game-button" data-menu-remove="${index}" aria-label="${escapeHtml(player.name)} entfernen" ${cannotRemove ? 'disabled' : ''}>✕</button></div>`
+      }).join('')
+      const availableProfiles = profileStore.profiles.filter((profile) => !draftPlayers.some((player) => player.id === profile.id))
+      const profilePicker = availableProfiles.length ? `<div class="blobben-menu-profile"><select data-menu-profile aria-label="Gespeichertes Profil auswählen">${availableProfiles.map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</option>`).join('')}</select><button type="button" class="game-button" data-menu-add-profile>Profil hinzufügen</button></div>` : ''
+      content = `<h2 id="blobben-settings-title">Mitspieler</h2><div class="blobben-menu-player-list">${rows}</div>${profilePicker}<button type="button" class="game-button" data-menu-add>+ Spieler hinzufügen</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div>`
+    }
+    backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
+  }
+  backdrop.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button')
+    if (!button) return
+    if (button.hasAttribute('data-menu-close')) { close(); return }
+    if (button.dataset.menuView) {
+      view = button.dataset.menuView as typeof view
+      if (view === 'players') draftPlayers = getKlatschenState().players
+      error = ''
+      draw(); return
+    }
+    if (button.dataset.menuRemove !== undefined) { draftPlayers.splice(Number(button.dataset.menuRemove), 1); draw(); return }
+    if (button.hasAttribute('data-menu-add-profile')) {
+      const selectedId = backdrop.querySelector<HTMLSelectElement>('[data-menu-profile]')?.value
+      const profile = profileStore.profiles.find((item) => item.id === selectedId)
+      if (profile && !draftPlayers.some((player) => player.id === profile.id)) draftPlayers.push({ id: profile.id, name: profile.name, avatar: avatarSource(profile.avatarId), avatarColor: avatarColor(profile.avatarId), drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
+      draw(); return
+    }
+    if (button.hasAttribute('data-menu-add')) {
+      const setup = createLocalPlayer(draftPlayers.length + 1)
+      draftPlayers.push({ id: setup.profileId, name: setup.name, avatar: setup.avatar, avatarColor: setup.avatarColor, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
+      draw(); return
+    }
+    if (button.hasAttribute('data-menu-save-players')) {
+      if (draftPlayers.some((player) => !player.name.trim())) { error = 'Bitte gib für alle Spieler einen Namen ein.'; draw(); return }
+      const state = getKlatschenState()
+      const oldPlayers = state.players
+      const oldCurrent = oldPlayers[state.currentPlayerIndex]!
+      const remainingIds = new Set(draftPlayers.map((player) => player.id))
+      const nextId = remainingIds.has(oldCurrent.id) ? oldCurrent.id : oldPlayers.slice(state.currentPlayerIndex + 1).concat(oldPlayers.slice(0, state.currentPlayerIndex)).find((player) => remainingIds.has(player.id))?.id
+      state.players = draftPlayers.map((player) => ({ ...player, name: player.name.trim(), partnerIds: player.partnerIds.filter((id) => remainingIds.has(id)), detectiveTask: player.detectiveTask && oldPlayers.length !== draftPlayers.length ? { ...player.detectiveTask, turnsRemaining: Math.ceil(player.detectiveTask.turnsRemaining * draftPlayers.length / oldPlayers.length) } : player.detectiveTask }))
+      state.currentPlayerIndex = Math.max(0, state.players.findIndex((player) => player.id === nextId))
+      if (!remainingIds.has(oldCurrent.id)) {
+        const nextPlayer = state.players[state.currentPlayerIndex]!
+        state.usedCardsReviewPending = localStorage.getItem('blobba-blobben-used-card-review') !== 'false' && nextPlayer.heldCards.some((id) => id === 'green-reverse' || id.startsWith('thumb-clapper') || id.startsWith('nose-clapper') || id.startsWith('double-clap'))
+        state.detectiveReviewPending = Boolean((state.players[state.currentPlayerIndex]?.detectiveTask?.turnsRemaining ?? 1) <= 0)
+      }
+      applyKlatschenState(state)
+      saveBlobbenGame(state)
+      close(); return
+    }
+  })
+  backdrop.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement
+    if (input.dataset.menuPlayerName !== undefined) draftPlayers[Number(input.dataset.menuPlayerName)]!.name = input.value
+  })
+  backdrop.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement | HTMLSelectElement
+    if (input.matches('[data-menu-used-review]')) {
+      const enabled = (input as HTMLInputElement).checked
+      localStorage.setItem('blobba-blobben-used-card-review', String(enabled))
+      if (!enabled) {
+        const state = getKlatschenState()
+        if (state.usedCardsReviewPending && (!isOnline || localPlayerIsCurrent(state))) {
+          state.usedCardsReviewPending = false
+          applyKlatschenState(state)
+          if (isOnline && onlineGroup.groupId) void updateOnlineGameState(onlineGroup.groupId, state, 'playing')
+          else saveBlobbenGame(state)
+        }
+      }
+    }
+    if (input.dataset.menuPlayerAvatar !== undefined) {
+      const player = draftPlayers[Number(input.dataset.menuPlayerAvatar)]!
+      player.avatar = avatarSource(input.value)
+      player.avatarColor = avatarColor(input.value)
+      const preview = input.closest('.blobben-menu-player')?.querySelector<HTMLElement>('.blobben-menu-avatar')
+      if (preview) { preview.style.setProperty('--avatar-ring', player.avatarColor); preview.innerHTML = player.avatar ? `<img src="${escapeHtml(player.avatar)}" alt="">` : '👤' }
+    }
+  })
+  backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); if (view === 'menu') close(); else { view = 'menu'; draw(); backdrop.querySelector<HTMLButtonElement>('button')?.focus() } } else trapBlobbenMenuFocus(event, backdrop) })
+  draw()
+  app.append(backdrop)
+  backdrop.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
 }
 
 const BLOBBEN_SAVE_KEY = 'blobba.klatschen.save.v1'
@@ -1353,6 +1497,7 @@ function renderPage() {
     resumeBlobbenState = null
     unmountCurrentPage = mountKlatschen(app.querySelector<HTMLElement>('#klatschen-game')!, snapshot.map(({ profileId, name, avatar, avatarColor }) => ({ id: profileId, name, avatar, avatarColor })), {
       cardCounts: gameCardCounts,
+      onSettings: showBlobbenSettingsMenu,
       deferInitialDealUntilTransition: isPageTransitionRunning,
       ...(!isOnlineGame ? { initialState: savedState, onStateChange: saveBlobbenGame } : {}),
       ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); blobbenResumeDismissed = true; resumeBlobbenState = null } } : {}),

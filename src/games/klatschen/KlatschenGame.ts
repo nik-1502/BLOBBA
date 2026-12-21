@@ -54,6 +54,7 @@ type KlatschenOptions = {
   onStateChange?: (state: KlatschenGameState) => void
   onLeave?: () => void
   onRestart?: () => void
+  onSettings?: () => void
 }
 
 let root: HTMLElement | null = null
@@ -715,6 +716,7 @@ function handleClick(event: Event) {
   }
   if (button.dataset.klatschenTarget !== undefined) return selectTarget(Number(button.dataset.klatschenTarget))
   const action = button.dataset.klatschenAction
+  if (action === 'settings') { playSound('ui-click'); options.onSettings?.(); return }
   if (action === 'detective-open' && canControl() && state.phase === 'card' && state.currentCardId === 'green-detective' && document.documentElement.dataset.themeChoice === 'green') {
     state.openedDetectiveTask = true
     playSound('ui-click'); render(); publish(); return
@@ -773,7 +775,7 @@ function applyControls() {
   const canControlTurn = canControl()
   root?.querySelectorAll<HTMLButtonElement>('[data-klatschen-action], [data-klatschen-target], [data-klatschen-held]').forEach((button) => {
     if (canControlTurn) return
-    if (button.dataset.klatschenAction === 'players' || button.dataset.klatschenAction === 'close-players') return
+    if (button.dataset.klatschenAction === 'players' || button.dataset.klatschenAction === 'close-players' || button.dataset.klatschenAction === 'settings') return
     button.disabled = true
   })
 }
@@ -959,7 +961,10 @@ function render() {
   if (isFinished) {
     root.innerHTML = `<div class="busfahrer-shell setup-shell klatschen-shell is-finished"><section class="setup-stage"><div class="setup-stack"><h1 class="setup-title">BLOBBEN</h1>${content}</div></section></div>`
   } else {
-    const header = '<header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action ipad-pwa-header-button" type="button" data-action="back">Beenden</button><div><p>BLOBBA präsentiert</p><h1>BLOBBEN</h1></div><button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-klatschen-action="restart">Neu starten</button></header>'
+    const rightButton = document.documentElement.dataset.themeChoice === 'green'
+      ? '<button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-klatschen-action="settings"><svg class="blobben-settings-gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 2h4l.6 2.5c.6.2 1.1.4 1.6.7l2.2-1.3 2.8 2.8-1.3 2.2c.3.5.5 1 .7 1.6l2.4.5v4l-2.4.6c-.2.6-.4 1.1-.7 1.6l1.3 2.2-2.8 2.8-2.2-1.3c-.5.3-1 .5-1.6.7L14 24h-4l-.6-2.4c-.6-.2-1.1-.4-1.6-.7l-2.2 1.3-2.8-2.8 1.3-2.2c-.3-.5-.5-1-.7-1.6L1 15v-4l2.4-.5c.2-.6.4-1.1.7-1.6L2.8 6.7l2.8-2.8 2.2 1.3c.5-.3 1-.5 1.6-.7L10 2Zm2 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>Einstellungen</span></button>'
+      : '<button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-klatschen-action="restart">Neu starten</button>'
+    const header = `<header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action ipad-pwa-header-button" type="button" data-action="back">Beenden</button><div><p>BLOBBA präsentiert</p><h1>BLOBBEN</h1></div>${rightButton}</header>`
     const globalRule = document.documentElement.dataset.themeChoice === 'green'
       ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>'
       : '<div class="klatschen-global-rule">Sag nicht „Alkohol“ – sag „blobben“.</div>'
