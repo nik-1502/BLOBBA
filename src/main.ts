@@ -29,6 +29,8 @@ import {
 import type { Session } from '@supabase/supabase-js'
 import './subpage-theme.css'
 import './green-theme.css'
+import './player-reorder.css'
+import { bindPlayerReordering } from './player-reorder.ts'
 import busfahrerGameImage from './assets/spielbild icons/blobb-fahrer-cover-clean.png'
 import busfahrerGameImageNeon from './assets/spielbild icons/blobb-fahrer-cover-neon-chroma-v4.png'
 import busfahrerHomeImageGreen from './assets/busfahrer bild/Tealstraße mit gelbem BLOBB-Bus.png'
@@ -187,11 +189,12 @@ function showBlobbenSettingsMenu() {
       const locked = current.phase === 'card' || current.detectiveReviewPending || current.usedCardsReviewPending
       const setupPlayers: SetupPlayer[] = draftPlayers.map((player) => ({ id: player.id, profileId: player.id, name: player.name, avatarId: avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null, avatar: player.avatar, avatarColor: player.avatarColor }))
       const editingPlayer = setupPlayers.find((player) => player.id === editingAvatarId)
-      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten"><img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN"><div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
+      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten"><img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN"><div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined, reorderLockedId: currentId, sortable: appTheme === 'green' })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
     }
     backdrop.innerHTML = view === 'players' && !isOnline ? content : `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
     const playerEditor = backdrop.querySelector<HTMLElement>('.blobben-player-editor')
     if (playerEditor) playerEditor.scrollTop = previousScrollTop
+    bindPlayerReordering(backdrop, (ids) => { draftPlayers = ids.map((id) => draftPlayers.find((player) => player.id === id)!) })
   }
   backdrop.addEventListener('click', (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
@@ -2174,7 +2177,7 @@ function renderModeSwitch() {
 function renderOfflineSetupContent() {
   return `<section class="offline-panel" aria-label="Offline-Spieler">
     <h2>Spieler</h2>
-    ${renderPlayerTable(players, { editable: true, canRemove: true })}
+    ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' && activeGame === 'klatschen' })}
     <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
     <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
   </section>${renderPlayerAvatarEditor()}`
@@ -2202,13 +2205,13 @@ function renderOnlineSetupContent() {
   </section>`
 }
 
-function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean; inGame?: boolean; lockedPlayerId?: string }) {
+function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean; inGame?: boolean; lockedPlayerId?: string; reorderLockedId?: string; sortable?: boolean }) {
   return `<div class="player-table" role="list">${playerList.map((player, index) => `<div class="player-row" role="listitem" data-player-row="${player.id}">
     ${options.editable
       ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${player.id}" aria-label="Profilbild von ${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
       : playerAvatarMarkup(player)}
     ${options.editable
-      ? playerNameInputMarkup(player, index, options.inGame)
+      ? options.sortable ? `<div class="player-name-with-handle">${playerNameInputMarkup(player, index, options.inGame)}<button type="button" class="player-reorder-handle" data-player-reorder aria-label="${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} verschieben" title="Gedrückt halten und verschieben" ${player.id === options.reorderLockedId ? 'disabled' : ''}><span aria-hidden="true">⠿</span></button></div>` : playerNameInputMarkup(player, index, options.inGame)
       : `<strong class="player-name">${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))}</strong>`}
     ${options.canRemove ? removePlayerButtonMarkup(player.id, playerList.length === 1 || player.id === options.lockedPlayerId) : ''}
   </div>`).join('')}</div>`
@@ -2278,6 +2281,7 @@ function bindSetupModeSwitch() {
 }
 
 function bindOfflineSetup() {
+  bindPlayerReordering(app, (ids) => { players = ids.map((id) => players.find((player) => player.id === id)!) })
   app.querySelectorAll<HTMLButtonElement>('[data-edit-player-entry]').forEach((button) => button.addEventListener('click', () => {
     const playerId = button.dataset.editPlayerEntry
     if (!playerId) return
