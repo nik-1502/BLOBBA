@@ -1,6 +1,6 @@
 .player-selection-page .player-name-with-handle { position: relative; min-width: 0; }
 .player-selection-page .player-name-with-handle .player-entry-input { padding-right: 52px; }
-.player-selection-page .player-reorder-handle { position: absolute; top: 50%; right: 2px; display: grid; width: 42.4px; height: 42.4px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 9px; place-items: center; transform: translateY(-50%); color: #d3f8f6; background: #002b2f; font-size: 26.5px; line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.player-selection-page .player-reorder-handle { position: absolute; top: 50%; right: 0; display: grid; width: 42.4px; height: 42.4px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 9px; place-items: center; transform: translateY(-50%); color: #d3f8f6; background: #002b2f; font-size: 26.5px; line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .busfahrer-page.player-selection-page .player-reorder-handle { transform: translateY(-50%); }
 .busfahrer-page.player-selection-page .player-reorder-handle.is-player-held { transform: translateY(-50%) scale(1.06); }
 .player-selection-page .player-reorder-handle:disabled { opacity: 1; color: #648889; border-color: #315d5e; cursor: not-allowed; }
