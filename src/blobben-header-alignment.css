@@ -1,0 +1,5 @@
+/* Align the heading's vertical center with the centered header buttons. */
+html[data-theme-choice='green'] #klatschen-game .busfahrer-header h1,
+html[data-theme-choice='green'] .player-selection-blobben .blobben-selection-heading h1 {
+  top: 50%;
+}
