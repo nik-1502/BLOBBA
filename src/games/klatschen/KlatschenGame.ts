@@ -657,15 +657,10 @@ function startDealVisual(duration: number) {
   const circle = root?.querySelector<HTMLElement>('.klatschen-card-circle.is-dealing')
   const cards = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot .klatschen-card-back')
   if (!circle || !cards?.length) return
-  const isGreen = document.documentElement.dataset.themeChoice === 'green'
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mediaDuration = Number.isFinite(duration) && duration > 0 ? duration : DEAL_SOUND_AUDIBLE_DURATION
-  const legacyDuration = Math.min(mediaDuration, DEAL_SOUND_AUDIBLE_DURATION)
-  const cardDuration = isGreen && !reducedMotion ? .13 : cards.length > 1 ? Math.min(DEAL_CARD_DURATION, legacyDuration) : legacyDuration
-  const interval = isGreen && !reducedMotion
-    ? Math.min(.055, 3 / Math.max(1, cards.length - 1))
-    : cards.length > 1 ? (legacyDuration - cardDuration) / (cards.length - 1) : 0
-  const totalDuration = cardDuration + interval * (cards.length - 1)
+  const totalDuration = Math.min(mediaDuration, DEAL_SOUND_AUDIBLE_DURATION)
+  const cardDuration = cards.length > 1 ? Math.min(DEAL_CARD_DURATION, totalDuration) : totalDuration
+  const interval = cards.length > 1 ? (totalDuration - cardDuration) / (cards.length - 1) : 0
   const setDealTiming = (card: HTMLElement, index: number) => {
     card.style.setProperty('--deal-delay', `${index * interval}s`)
     card.style.setProperty('--deal-card-duration', `${cardDuration}s`)
