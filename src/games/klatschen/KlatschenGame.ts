@@ -910,7 +910,39 @@ function fitLandscapeCardText() {
   }
 }
 
+function updateGreenCircleSeam() {
+  if (document.documentElement.dataset.themeChoice !== 'green' || !root) return
+  const circle = root.querySelector<HTMLElement>('.klatschen-card-circle')
+  const seam = circle?.querySelector<HTMLElement>('.klatschen-circle-seam .klatschen-card-back')
+  const last = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot:not(.klatschen-circle-seam)').item(state.deck.length - 1)
+  if (!seam || !last) return
+  if (!state.remainingSlots.includes(state.deck.length - 1)) {
+    seam.style.clipPath = 'none'
+    return
+  }
+
+  // Cut the last card's actual rotated outline out of the first-card overlay.
+  // This keeps the final card in front without making an artificial straight seam.
+  const firstRect = seam.parentElement!.getBoundingClientRect()
+  const lastRect = last.getBoundingClientRect()
+  const angle = -2 * Math.PI / state.deck.length
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const width = lastRect.width / (Math.abs(cos) + 1.4 * Math.abs(sin))
+  const height = width * 1.4
+  const centerX = lastRect.left + lastRect.width / 2 - firstRect.left
+  const centerY = lastRect.top + lastRect.height / 2 - firstRect.top
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => {
+    const px = x! * width / 2
+    const py = y! * height / 2
+    return `${centerX + px * cos - py * sin}px ${centerY + px * sin + py * cos}px`
+  })
+  const outer = ['-2px -2px', `${firstRect.width + 2}px -2px`, `${firstRect.width + 2}px ${firstRect.height + 2}px`, `-2px ${firstRect.height + 2}px`, '-2px -2px']
+  seam.style.clipPath = `polygon(evenodd, ${[...outer, ...corners, corners[0]!, outer[0]!].join(', ')})`
+}
+
 function updateMiddleLayout() {
+  updateGreenCircleSeam()
   fitLandscapeCardText()
   if (window.matchMedia('(orientation: landscape)').matches) {
     root?.querySelectorAll<HTMLElement>('.klatschen-card-circle, .klatschen-turn, .klatschen-draw-button, .klatschen-next-button, .klatschen-players-button, .klatschen-drawn-card').forEach((element) => element.style.removeProperty('top'))

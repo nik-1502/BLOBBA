@@ -1,5 +1,8 @@
-/* Keep the seam slot measurable for the circle layout while hiding the
-   extra half-card that covers the real overlap in the green theme. */
-html[data-theme-choice='green'] #klatschen-game .klatschen-circle-seam {
+/* During dealing, show the first real card intact; after dealing its overlay
+   is cut to the last card's outline to make the ring close naturally. */
+html[data-theme-choice='green'] #klatschen-game .klatschen-card-circle.is-dealing .klatschen-circle-slot:first-child {
+  z-index: 999;
+}
+html[data-theme-choice='green'] #klatschen-game .klatschen-card-circle.is-dealing .klatschen-circle-seam {
   visibility: hidden;
 }
