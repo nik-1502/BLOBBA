@@ -177,25 +177,24 @@ function publish() {
 }
 
 function circleSlotAngle(slot: number) {
-  // In the green circle the final card lands exactly on the first one.
-  // Both remain independent, drawable slots; all other slots share the ring evenly.
-  const closesOnFirst = document.documentElement.dataset.themeChoice === 'green' && state.deck.length > 2
-  return (slot / (closesOnFirst ? state.deck.length - 1 : state.deck.length)) * 360
+  return slot * 360 / Math.max(1, state.deck.length)
 }
 
-function cardBackMarkup(slot: number) {
-  const angle = circleSlotAngle(slot)
+function cardBackMarkup(slot: number, upper: boolean) {
+  const count = state.deck.length
+  // The upper stack wraps its depth order at 6 o'clock; the lower one at
+  // 12 o'clock. Each cut is hidden by the other stack's clip, including gaps
+  // left by draws. Both stacks use the same positions and deal timing.
+  const order = upper ? (slot + Math.floor(count / 2)) % count : slot
   const present = state.remainingSlots.includes(slot)
-  const layer = slot === 0 ? 0 : state.deck.length - slot + 1
-  return `<div class="klatschen-circle-slot ${present ? '' : 'is-empty'}" style="--slot-angle:${angle}deg;--slot-layer:${layer}" aria-hidden="${present ? 'false' : 'true'}">${present ? `<div class="klatschen-card-back"><span><i>B</i>B</span></div>` : ''}</div>`
+  const slotClass = upper ? 'klatschen-circle-copy' : 'klatschen-circle-slot'
+  return `<div class="${slotClass} ${present ? '' : 'is-empty'}" data-ring-slot="${slot}" style="--slot-angle:${circleSlotAngle(slot)}deg;--slot-layer:${count - order}" aria-hidden="${upper || !present}">${present ? '<div class="klatschen-card-back"><span><i>B</i>B</span></div>' : ''}</div>`
 }
 
 function circleMarkup() {
-  const seam = document.documentElement.dataset.themeChoice !== 'green' && state.remainingSlots.includes(0)
-    ? `<div class="klatschen-circle-slot klatschen-circle-seam" style="--slot-angle:0deg;--slot-layer:${state.deck.length + 2}" aria-hidden="true"><div class="klatschen-card-back"><span><i>B</i>B</span></div></div>`
-    : ''
-  const closesOnFirst = document.documentElement.dataset.themeChoice === 'green' && state.deck.length > 2
-  return `<div class="klatschen-card-circle${closesOnFirst ? ' closes-on-first' : ''}${dealAnimationActive ? ' is-dealing' : ''}" aria-label="Kartenkreis">${state.deck.map((_, slot) => cardBackMarkup(slot)).join('')}${seam}</div>`
+  const lower = state.deck.map((_, slot) => cardBackMarkup(slot, false)).join('')
+  const upper = state.deck.map((_, slot) => cardBackMarkup(slot, true)).join('')
+  return `<div class="klatschen-card-circle${dealAnimationActive ? ' is-dealing' : ''}" aria-label="Kartenkreis"><div class="klatschen-circle-stack is-lower">${lower}</div><div class="klatschen-circle-stack is-upper" aria-hidden="true">${upper}</div></div>`
 }
 
 function playerTurnMarkup() {
@@ -656,7 +655,7 @@ function nextTurn() {
 
 function startDealVisual(duration: number) {
   const circle = root?.querySelector<HTMLElement>('.klatschen-card-circle.is-dealing')
-  const cards = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot:not(.klatschen-circle-seam) .klatschen-card-back')
+  const cards = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot .klatschen-card-back')
   if (!circle || !cards?.length) return
   const isGreen = document.documentElement.dataset.themeChoice === 'green'
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -667,15 +666,12 @@ function startDealVisual(duration: number) {
     ? Math.min(.055, 3 / Math.max(1, cards.length - 1))
     : cards.length > 1 ? (legacyDuration - cardDuration) / (cards.length - 1) : 0
   const totalDuration = cardDuration + interval * (cards.length - 1)
-  cards.forEach((card, index) => {
+  const setDealTiming = (card: HTMLElement, index: number) => {
     card.style.setProperty('--deal-delay', `${index * interval}s`)
     card.style.setProperty('--deal-card-duration', `${cardDuration}s`)
-  })
-  const seamCard = circle.querySelector<HTMLElement>('.klatschen-circle-seam .klatschen-card-back')
-  if (seamCard) {
-    seamCard.style.setProperty('--deal-delay', '0s')
-    seamCard.style.setProperty('--deal-card-duration', `${cardDuration}s`)
   }
+  cards.forEach(setDealTiming)
+  circle.querySelectorAll<HTMLElement>('.klatschen-circle-copy .klatschen-card-back').forEach(setDealTiming)
   window.clearTimeout(dealTimer)
   requestAnimationFrame(() => {
     if (!dealAnimationActive) return
