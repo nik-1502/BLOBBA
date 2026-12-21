@@ -32,6 +32,7 @@ export function bindPlayerReordering(root: ParentNode, onChange: (ids: string[])
       const originalOrder = rows()
       const startY = event.clientY
       const startTop = row.getBoundingClientRect().top
+      handle.classList.add('is-player-held')
       let pointerY = startY
       let frame = 0
       let dragging = false
@@ -57,6 +58,7 @@ export function bindPlayerReordering(root: ParentNode, onChange: (ids: string[])
         window.removeEventListener('pointerup', onUp)
         window.removeEventListener('pointercancel', onCancel)
         row.classList.remove('is-player-dragging')
+        handle.classList.remove('is-player-held')
         row.style.removeProperty('transform')
         row.style.removeProperty('--drag-offset')
         if (cancel) originalOrder.forEach((item) => table.append(item))
