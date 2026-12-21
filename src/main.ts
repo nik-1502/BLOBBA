@@ -178,7 +178,7 @@ function showBlobbenSettingsMenu() {
     const previousScrollTop = backdrop.querySelector<HTMLElement>('.blobben-player-editor')?.scrollTop ?? 0
     let content = ''
     if (view === 'menu') {
-      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler bearbeiten</button>${usedCardReviewSettingMarkup(draftUsedReview, 'data-menu-used-review')}<button type="button" class="game-button primary" data-menu-apply>Übernehmen</button></div>`
+      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="players">+ / − Spieler</button>${usedCardReviewSettingMarkup(draftUsedReview, 'data-menu-used-review')}<button type="button" class="game-button primary" data-menu-apply>Übernehmen</button></div>`
     } else if (isOnline) {
       content = `<h2 id="blobben-settings-title">Mitspieler</h2><p>Das Hinzufügen und Entfernen von Online-Mitspielern ist während der Partie hier noch nicht verfügbar.</p><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
     } else {

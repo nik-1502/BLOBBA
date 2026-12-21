@@ -35,7 +35,7 @@ const translations: Record<string, string> = {
   'Blobb-Karte entfernen?': 'Remove Blobb card?', 'Partner auswählen': 'Choose a partner',
   'Partner wählen': 'Choose partner', 'Wer soll dein Blobb-Partner sein?': 'Who should be your Blobb partner?',
   'Spiel beendet': 'Game over', 'Nochmal oder Feierabend?': 'Play again or call it a night?',
-  'Was möchtest du tun?': 'What would you like to do?', 'Spieler bearbeiten': 'Edit players',
+  'Was möchtest du tun?': 'What would you like to do?', 'Spieler bearbeiten': 'Edit players', '+ / − Spieler': '+ / − Players',
   'Spieleinstellungen': 'Game settings', 'Profil hinzufügen': 'Add profile',
   'Gespeichertes Profil auswählen': 'Select a saved profile', 'Standardbild': 'Default picture',
   'Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.': 'The current player can be removed after their turn.',
