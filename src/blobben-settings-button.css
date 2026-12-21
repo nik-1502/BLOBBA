@@ -1,0 +1,11 @@
+html[data-theme-choice='green'] #klatschen-game [data-klatschen-action='settings'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  font-size: clamp(.72rem, 2.75vw, 1.25rem);
+}
+
+html[data-theme-choice='green'] #klatschen-game [data-klatschen-action='settings'] .blobben-settings-gear {
+  display: none;
+}
