@@ -650,10 +650,15 @@ function startDealVisual(duration: number) {
   const circle = root?.querySelector<HTMLElement>('.klatschen-card-circle.is-dealing')
   const cards = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot:not(.klatschen-circle-seam) .klatschen-card-back')
   if (!circle || !cards?.length) return
+  const isGreen = document.documentElement.dataset.themeChoice === 'green'
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mediaDuration = Number.isFinite(duration) && duration > 0 ? duration : DEAL_SOUND_AUDIBLE_DURATION
-  const totalDuration = Math.min(mediaDuration, DEAL_SOUND_AUDIBLE_DURATION)
-  const cardDuration = cards.length > 1 ? Math.min(DEAL_CARD_DURATION, totalDuration) : totalDuration
-  const interval = cards.length > 1 ? (totalDuration - cardDuration) / (cards.length - 1) : 0
+  const legacyDuration = Math.min(mediaDuration, DEAL_SOUND_AUDIBLE_DURATION)
+  const cardDuration = isGreen && !reducedMotion ? .13 : cards.length > 1 ? Math.min(DEAL_CARD_DURATION, legacyDuration) : legacyDuration
+  const interval = isGreen && !reducedMotion
+    ? Math.min(.055, 3 / Math.max(1, cards.length - 1))
+    : cards.length > 1 ? (legacyDuration - cardDuration) / (cards.length - 1) : 0
+  const totalDuration = cardDuration + interval * (cards.length - 1)
   cards.forEach((card, index) => {
     card.style.setProperty('--deal-delay', `${index * interval}s`)
     card.style.setProperty('--deal-card-duration', `${cardDuration}s`)
@@ -663,17 +668,24 @@ function startDealVisual(duration: number) {
     seamCard.style.setProperty('--deal-delay', '0s')
     seamCard.style.setProperty('--deal-card-duration', `${cardDuration}s`)
   }
-  requestAnimationFrame(() => circle.classList.add('is-dealing-active'))
+  circle.style.setProperty('--seam-deal-delay', `${interval * (cards.length - 1)}s`)
+  circle.style.setProperty('--seam-deal-duration', `${cardDuration}s`)
   window.clearTimeout(dealTimer)
-  dealTimer = window.setTimeout(() => {
-    dealAnimationActive = false
-    circle.classList.remove('is-dealing', 'is-dealing-active')
-    circle.querySelectorAll<HTMLElement>('.klatschen-card-back').forEach((card) => {
-      card.style.removeProperty('--deal-delay')
-      card.style.removeProperty('--deal-card-duration')
-    })
-    root?.querySelector<HTMLButtonElement>('.klatschen-draw-button')?.removeAttribute('disabled')
-  }, Math.ceil(totalDuration * 1000) + 20)
+  requestAnimationFrame(() => {
+    if (!dealAnimationActive) return
+    if (!circle.isConnected) { if (root) startDealVisual(duration); return }
+    circle.classList.add('is-dealing-active')
+    dealTimer = window.setTimeout(() => {
+      dealAnimationActive = false
+      const currentCircle = root?.querySelector<HTMLElement>('.klatschen-card-circle.is-dealing')
+      currentCircle?.classList.remove('is-dealing', 'is-dealing-active')
+      currentCircle?.querySelectorAll<HTMLElement>('.klatschen-card-back').forEach((card) => {
+        card.style.removeProperty('--deal-delay')
+        card.style.removeProperty('--deal-card-duration')
+      })
+      if (!state.detectiveReviewPending && !state.usedCardsReviewPending && canControl()) root?.querySelector<HTMLButtonElement>('.klatschen-draw-button')?.removeAttribute('disabled')
+    }, Math.ceil(totalDuration * 1000) + 20)
+  })
 }
 
 function playDealSequence() {

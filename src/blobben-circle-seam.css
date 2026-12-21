@@ -17,5 +17,16 @@ html[data-theme-choice='green'] #klatschen-game .klatschen-circle-seam .klatsche
   clip-path: none;
 }
 html[data-theme-choice='green'] #klatschen-game .klatschen-card-circle.is-dealing .klatschen-circle-seam {
-  visibility: hidden;
+  opacity: 0;
+}
+html[data-theme-choice='green'] #klatschen-game .klatschen-card-circle.is-dealing.is-dealing-active .klatschen-circle-seam {
+  animation: blobben-seam-deal var(--seam-deal-duration) linear var(--seam-deal-delay) forwards;
+}
+html[data-theme-choice='green'] #klatschen-game .klatschen-card-circle.is-dealing .klatschen-circle-seam .klatschen-card-back {
+  opacity: 1;
+  animation: none;
+}
+@keyframes blobben-seam-deal {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
