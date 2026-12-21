@@ -1,0 +1,23 @@
+/* Keep only the circular avatar visible while preserving its edit button. */
+html[data-theme-choice='green'] .player-selection-page .player-avatar-trigger,
+html[data-theme-choice='green'] .player-selection-page .player-avatar-trigger:hover {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+html[data-theme-choice='green'] .player-selection-page .player-avatar,
+html[data-theme-choice='green'] .player-selection-page .player-row > .player-avatar {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+}
+
+html[data-theme-choice='green'] .player-selection-page .player-row > .player-avatar:not(.is-default) {
+  background: transparent;
+}
+
+html[data-theme-choice='green'] .player-selection-page .player-row > .player-avatar.is-default {
+  background: linear-gradient(145deg, #657286, #354052);
+}
