@@ -208,6 +208,9 @@ try {
     busfahrerDifficulty = storedRules.busfahrerDifficulty
   }
   if (storedRules.blobbenCardCounts) {
+    if (storedRules.blobbenCardCounts.Spion === undefined && storedRules.blobbenCardCounts.Detektiv !== undefined) {
+      storedRules.blobbenCardCounts.Spion = storedRules.blobbenCardCounts.Detektiv
+    }
     // Migrate the previous classic defaults (5 categories, 1 rhyming round)
     // to the current classic deck without altering individually configured decks.
     const oldStandard = klatschenCardGroups.every(({ title, cards }) => {
@@ -242,7 +245,7 @@ const CARD_PRESETS: Record<CardPresetId, Record<string, number>> = {
   relaxed: Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [title, Math.max(1, Math.ceil(defaultKlatschenCardCount(title, cards.length) * .65))])),
   classic: Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [title, defaultKlatschenCardCount(title, cards.length)])),
   party: Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [title, Math.min(12, Math.max(1, Math.ceil(defaultKlatschenCardCount(title, cards.length) * 1.5)))])),
-  chaos: Object.fromEntries(klatschenCardGroups.map(({ title }, index) => [title, 1 + ((index * 3) % 5)])),
+  chaos: Object.fromEntries([...klatschenCardGroups].sort((a, b) => (a.title === 'Spion' ? 'Detektiv' : a.title).localeCompare(b.title === 'Spion' ? 'Detektiv' : b.title, 'de')).map(({ title }, index) => [title, 1 + ((index * 3) % 5)])),
 }
 
 const matchingFixedPreset = (Object.keys(CARD_PRESETS) as CardPresetId[]).find((id) => cardCountsEqual(blobbenCardCounts, CARD_PRESETS[id]))
@@ -255,7 +258,8 @@ selectedCardPreset = matchingFixedPreset
 
 function validatedCardCounts(value: unknown) {
   if (!value || typeof value !== 'object') return null
-  const counts = value as Record<string, unknown>
+  const counts = { ...value as Record<string, unknown> }
+  if (counts.Spion === undefined && counts.Detektiv !== undefined) counts.Spion = counts.Detektiv
   return Object.fromEntries(klatschenCardGroups.map(({ title, cards }) => [
     title,
     Math.max(0, Math.min(12, typeof counts[title] === 'number' && Number.isFinite(counts[title]) ? Math.round(counts[title]) : defaultKlatschenCardCount(title, cards.length))),

@@ -55,7 +55,7 @@ const translations: Record<string, string> = {
   'Abstimmung': 'Vote', 'Neue Regel': 'New rule', 'Gruppenaktion': 'Group action', 'Duell': 'Duel',
   'Daumen-Blobb': 'Thumb Blobb', 'Nasen-Blobb': 'Nose Blobb', 'Doppel-Blobb': 'Double Blobb',
   'Blobb-Partner': 'Blobb Partner', 'Fragenmeister': 'Question Master', 'Wasserfall': 'Waterfall',
-  'Detektiv': 'Detective', 'Doppelgänger': 'Impersonator', 'Gedankenlesen': 'Mind Reading',
+  'Spion': 'Spy', 'Doppelgänger': 'Impersonator', 'Gedankenlesen': 'Mind Reading',
   'Aufgabe öffnen': 'Open task', 'Aufgabe schließen': 'Close task', 'Deine geheime Aufgabe': 'Your secret task',
   'Reverse-Karte': 'Reverse card', 'Reverse-Karte einsetzen?': 'Use the Reverse card?',
   'Wähle eine Person': 'Choose a person', 'Selbst blobben': 'Blobb yourself',
