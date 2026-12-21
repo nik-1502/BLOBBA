@@ -2399,7 +2399,11 @@ html[data-theme-variant='neon-new'] .home-page .premium-game-frame {
 }
 
 html[data-theme-choice='green'] .home-page .busfahrer-button:active {
-  transform: scale(.9) !important;
+  transform: none !important;
+}
+
+html[data-theme-choice='green'] .home-page .busfahrer-button.is-tap-feedback {
+  transform: scale(.95) !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {

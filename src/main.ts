@@ -1369,6 +1369,7 @@ async function navigateWithHorizontalSlide(targetHash: string, direction: PageTr
 function bindHomeGameSlide(button: HTMLButtonElement, game: GameKey, route: string) {
   let pointerStart: { id: number; x: number; y: number } | null = null
   let moved = false
+  let opening = false
   button.addEventListener('pointerdown', (event) => {
     pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY }
     moved = false
@@ -1377,10 +1378,18 @@ function bindHomeGameSlide(button: HTMLButtonElement, game: GameKey, route: stri
     if (pointerStart?.id === event.pointerId && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 10) moved = true
   })
   button.addEventListener('pointercancel', () => { moved = true; pointerStart = null })
-  button.addEventListener('click', (event) => {
-    if (moved || isPageTransitionRunning) return
+  button.addEventListener('click', async (event) => {
+    if (moved || opening || isPageTransitionRunning) return
     event.preventDefault()
+    opening = true
     game === 'busfahrer' ? playActionSound('select') : playSound('ui-click')
+    if (appTheme === 'green' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      button.classList.add('is-tap-feedback')
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 140))
+      button.classList.remove('is-tap-feedback')
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 140))
+    }
+    if (!button.isConnected || isPageTransitionRunning) { opening = false; return }
     activeGame = game
     setupMode = 'offline'
     activeOnlineModal = null
