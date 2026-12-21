@@ -453,6 +453,15 @@ html[data-theme-choice='green'] #klatschen-game .klatschen-detective-open {
   flex: 0 0 auto;
 }
 
+.klatschen-detective-secret { width: 100%; }
+.klatschen-detective-secret summary { list-style: none; cursor: pointer; }
+.klatschen-detective-secret summary::-webkit-details-marker { display: none; }
+.klatschen-detective-secret .klatschen-secret-close,
+.klatschen-detective-secret[open] .klatschen-secret-open { display: none; }
+.klatschen-detective-secret[open] .klatschen-secret-close { display: inline; }
+.klatschen-detective-secret:not([open]) .klatschen-detective-review-task { display: none; }
+.klatschen-detective-secret .klatschen-detective-review-task { margin-top: 10px; }
+
 html[data-theme-choice='green'] #klatschen-game .klatschen-drawn-card.is-detective-card .klatschen-drawn-front,
 html[data-theme-choice='green'] #klatschen-game .klatschen-drawn-card.is-mind-reading-card .klatschen-drawn-front {
   --card-content-gap: 4px;
