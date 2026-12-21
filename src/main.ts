@@ -31,6 +31,7 @@ import './subpage-theme.css'
 import './green-theme.css'
 import './blobben-settings-button.css'
 import './blobben-header-alignment.css'
+import './green-busfahrer-selection.css'
 import './player-reorder.css'
 import { bindPlayerReordering } from './player-reorder.ts'
 import busfahrerGameImage from './assets/spielbild icons/blobb-fahrer-cover-clean.png'
@@ -1807,7 +1808,8 @@ function updateCategoryMenu() {
 function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER', eyebrow = 'BLOBBA präsentiert', pageClass = '', centerTitle = true) {
   pendingKeyboardPositionCleanup?.()
   pendingKeyboardPositionCleanup = undefined
-  const isGreenBlobbenSelection = appTheme === 'green' && pageClass.includes('player-selection-blobben')
+  const isGreenGameSelection = appTheme === 'green' && pageClass.includes('player-selection-blobben')
+  const isGreenBlobbenSelection = isGreenGameSelection && !pageClass.includes('player-selection-busfahrer')
   const useSharedStageTitle = centerTitle || pageClass.includes('primary-profile-page')
   const headerEnd = pageClass.includes('player-selection-page')
     ? `<div class="selection-utility-actions">
@@ -1826,9 +1828,9 @@ function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER',
     ? '<div class="player-selection-bottom-spacer" aria-hidden="true"></div></div>'
     : ''
   app.innerHTML = `<main class="busfahrer-page setup-page ${pageClass}">${fixedPlayerBackground}${zoomLayerStart}<div class="busfahrer-shell setup-shell">
-    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${isGreenBlobbenSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? '<span></span>' : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
-    ${isGreenBlobbenSelection ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : ''}
-    <section class="setup-stage"><div class="setup-stack">${useSharedStageTitle && !isGreenBlobbenSelection ? `<h1 class="setup-title">${title}</h1>` : ''}${content}</div></section>
+    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? '<span></span>' : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
+    ${isGreenBlobbenSelection ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : isGreenGameSelection ? '<div class="klatschen-global-rule busfahrer-rule-spacer" aria-hidden="true">&nbsp;</div>' : ''}
+    <section class="setup-stage"><div class="setup-stack">${useSharedStageTitle && !isGreenGameSelection ? `<h1 class="setup-title">${title}</h1>` : ''}${content}</div></section>
   </div>${zoomLayerEnd}</main>`
   if (pageClass.includes('player-selection-page')) initializePlayerPinchTransform()
   app.querySelector<HTMLButtonElement>('[data-setup-back]')!.addEventListener('click', () => {
@@ -1843,10 +1845,10 @@ function renderModeMenu() {
   const preservedPageScrollTop = app.querySelector<HTMLElement>('.player-selection-page')?.scrollTop ?? 0
   const gameLayoutClass = activeGame === 'klatschen'
     ? 'player-selection-blobben'
-    : 'player-selection-busfahrer'
+    : appTheme === 'green' ? 'player-selection-busfahrer player-selection-blobben' : 'player-selection-busfahrer'
   const useSeparateSetupTitle = true
   const setupPanel = `<div class="setup-panel setup-game-panel">
-    ${appTheme === 'green' && activeGame === 'klatschen' ? '' : renderModeSwitch()}
+    ${appTheme === 'green' ? '' : renderModeSwitch()}
     ${setupMode === 'offline' ? renderOfflineSetupContent() : renderOnlineSetupContent()}
   </div>`
   setupShell(`${setupPanel}${renderOnlineModal()}${renderSetupUtilityModal()}`, '', gameTitle(), 'BLOBBA präsentiert', `player-selection-page ${gameLayoutClass}`, useSeparateSetupTitle)
@@ -2179,7 +2181,7 @@ function renderModeSwitch() {
 function renderOfflineSetupContent() {
   return `<section class="offline-panel" aria-label="Offline-Spieler">
     <h2>Spieler</h2>
-    ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' && activeGame === 'klatschen' })}
+    ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' })}
     <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
     <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
   </section>${renderPlayerAvatarEditor()}`

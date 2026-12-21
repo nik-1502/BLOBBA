@@ -1,0 +1,14 @@
+/* Use Blobben's selection layout with Blobb-Fahrer's own heading artwork. */
+html[data-theme-choice='green'] .player-selection-busfahrer.player-selection-blobben .blobben-selection-heading h1 {
+  background-image: url('./assets/busfahrer bild/Glänzendes BLOBB-FAHRER Logo.png') !important;
+  margin: 0 !important;
+}
+
+/* Preserve the shared layout without displaying Blobben's subtitle. */
+html[data-theme-choice='green'] .player-selection-busfahrer .busfahrer-rule-spacer {
+  visibility: hidden;
+}
+
+html[data-theme-choice='green'] .player-selection-busfahrer.player-selection-blobben .setup-game-panel {
+  margin-top: 0;
+}
