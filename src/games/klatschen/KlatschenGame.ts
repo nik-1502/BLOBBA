@@ -184,7 +184,7 @@ function cardBackMarkup(slot: number) {
 }
 
 function circleMarkup() {
-  const seam = state.remainingSlots.includes(0)
+  const seam = document.documentElement.dataset.themeChoice !== 'green' && state.remainingSlots.includes(0)
     ? `<div class="klatschen-circle-slot klatschen-circle-seam" style="--slot-angle:0deg;--slot-layer:${state.deck.length + 2}" aria-hidden="true"><div class="klatschen-card-back"><span><i>B</i>B</span></div></div>`
     : ''
   return `<div class="klatschen-card-circle${dealAnimationActive ? ' is-dealing' : ''}" aria-label="Kartenkreis">${state.deck.map((_, slot) => cardBackMarkup(slot)).join('')}${seam}</div>`
@@ -668,8 +668,6 @@ function startDealVisual(duration: number) {
     seamCard.style.setProperty('--deal-delay', '0s')
     seamCard.style.setProperty('--deal-card-duration', `${cardDuration}s`)
   }
-  circle.style.setProperty('--seam-deal-delay', `${interval * (cards.length - 1)}s`)
-  circle.style.setProperty('--seam-deal-duration', `${cardDuration}s`)
   window.clearTimeout(dealTimer)
   requestAnimationFrame(() => {
     if (!dealAnimationActive) return
@@ -922,34 +920,7 @@ function fitLandscapeCardText() {
   }
 }
 
-function updateGreenCircleSeam() {
-  if (document.documentElement.dataset.themeChoice !== 'green' || !root) return
-  const circle = root.querySelector<HTMLElement>('.klatschen-card-circle')
-  const seam = circle?.querySelector<HTMLElement>('.klatschen-circle-seam .klatschen-card-back')
-  const last = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot:not(.klatschen-circle-seam)').item(state.deck.length - 1)
-  if (!seam || !last) return
-  if (!state.remainingSlots.includes(state.deck.length - 1)) {
-    seam.style.visibility = 'hidden'
-    return
-  }
-  seam.style.visibility = 'visible'
-
-  // Place a copy of the last card exactly over the real one, clipped by the
-  // first card's slot. The last card keeps its own natural edge at the join.
-  const seamSlot = seam.parentElement!
-  const firstRect = seamSlot.getBoundingClientRect()
-  const lastRect = last.getBoundingClientRect()
-  const angle = -2 * Math.PI / state.deck.length
-  const scale = firstRect.width / seamSlot.offsetWidth || 1
-  const centerX = (lastRect.left + lastRect.width / 2 - firstRect.left) / scale
-  const centerY = (lastRect.top + lastRect.height / 2 - firstRect.top) / scale
-  seam.style.left = `${centerX - seamSlot.offsetWidth / 2}px`
-  seam.style.top = `${centerY - seamSlot.offsetHeight / 2}px`
-  seam.style.transform = `rotate(${angle}rad)`
-}
-
 function updateMiddleLayout() {
-  updateGreenCircleSeam()
   fitLandscapeCardText()
   if (window.matchMedia('(orientation: landscape)').matches) {
     root?.querySelectorAll<HTMLElement>('.klatschen-card-circle, .klatschen-turn, .klatschen-draw-button, .klatschen-next-button, .klatschen-players-button, .klatschen-drawn-card').forEach((element) => element.style.removeProperty('top'))
