@@ -145,6 +145,10 @@ function trapBlobbenMenuFocus(event: KeyboardEvent, backdrop: HTMLElement) {
   else if (!event.shiftKey && (document.activeElement === last || !backdrop.contains(document.activeElement))) { event.preventDefault(); first.focus() }
 }
 
+function usedCardReviewSettingMarkup(checked: boolean, attribute: 'data-blobben-used-review' | 'data-menu-used-review') {
+  return `<label class="blobben-used-card-setting"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" ${attribute} ${checked ? 'checked' : ''}><i aria-hidden="true"></i></label>`
+}
+
 function showBlobbenSettingsMenu() {
   if (app.querySelector('.blobben-settings-backdrop')) return
   const game = app.querySelector<HTMLElement>('#klatschen-game')
@@ -152,20 +156,29 @@ function showBlobbenSettingsMenu() {
   const trigger = game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]')
   const backdrop = document.createElement('div')
   backdrop.className = 'game-leave-backdrop blobben-game-menu blobben-settings-backdrop'
-  let view: 'menu' | 'players' | 'rules' = 'menu'
+  let view: 'menu' | 'players' = 'menu'
   let draftPlayers: KlatschenPlayer[] = []
   let editingAvatarId: string | null = null
   let error = ''
+  let draftUsedReview = localStorage.getItem('blobba-blobben-used-card-review') !== 'false'
   const isOnline = setupMode === 'online' && Boolean(onlineGroup.groupId)
   const close = () => { backdrop.remove(); (trigger?.isConnected ? trigger : game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]'))?.focus({ preventScroll: true }) }
+  const applyUsedReview = () => {
+    localStorage.setItem('blobba-blobben-used-card-review', String(draftUsedReview))
+    if (draftUsedReview) return
+    const state = getKlatschenState()
+    if (state.usedCardsReviewPending && (!isOnline || localPlayerIsCurrent(state))) {
+      state.usedCardsReviewPending = false
+      applyKlatschenState(state)
+      if (isOnline && onlineGroup.groupId) void updateOnlineGameState(onlineGroup.groupId, state, 'playing')
+      else saveBlobbenGame(state)
+    }
+  }
   const draw = () => {
     const previousScrollTop = backdrop.querySelector<HTMLElement>('.blobben-player-editor')?.scrollTop ?? 0
     let content = ''
     if (view === 'menu') {
-      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler bearbeiten</button><button type="button" class="game-button" data-menu-view="rules">Spieleinstellungen</button><button type="button" class="game-button" data-menu-close>Schließen</button></div>`
-    } else if (view === 'rules') {
-      const checked = localStorage.getItem('blobba-blobben-used-card-review') !== 'false'
-      content = `<h2 id="blobben-settings-title">Spieleinstellungen</h2><label class="blobben-menu-toggle"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" data-menu-used-review ${checked ? 'checked' : ''}></label><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
+      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler bearbeiten</button>${usedCardReviewSettingMarkup(draftUsedReview, 'data-menu-used-review')}<button type="button" class="game-button primary" data-menu-apply>Übernehmen</button></div>`
     } else if (isOnline) {
       content = `<h2 id="blobben-settings-title">Mitspieler</h2><p>Das Hinzufügen und Entfernen von Online-Mitspielern ist während der Partie hier noch nicht verfügbar.</p><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
     } else {
@@ -185,6 +198,7 @@ function showBlobbenSettingsMenu() {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
     if (!button) return
     if (button.hasAttribute('data-menu-close')) { close(); return }
+    if (button.hasAttribute('data-menu-apply')) { applyUsedReview(); close(); return }
     if (button.dataset.menuView) {
       view = button.dataset.menuView as typeof view
       if (view === 'players') draftPlayers = getKlatschenState().players.map((player, index) => ({ ...player, name: player.name || defaultPlayerName(index + 1) }))
@@ -221,6 +235,7 @@ function showBlobbenSettingsMenu() {
       }
       applyKlatschenState(state)
       saveBlobbenGame(state)
+      applyUsedReview()
       close(); return
     }
   })
@@ -234,17 +249,7 @@ function showBlobbenSettingsMenu() {
   backdrop.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement | HTMLSelectElement
     if (input.matches('[data-menu-used-review]')) {
-      const enabled = (input as HTMLInputElement).checked
-      localStorage.setItem('blobba-blobben-used-card-review', String(enabled))
-      if (!enabled) {
-        const state = getKlatschenState()
-        if (state.usedCardsReviewPending && (!isOnline || localPlayerIsCurrent(state))) {
-          state.usedCardsReviewPending = false
-          applyKlatschenState(state)
-          if (isOnline && onlineGroup.groupId) void updateOnlineGameState(onlineGroup.groupId, state, 'playing')
-          else saveBlobbenGame(state)
-        }
-      }
+      draftUsedReview = (input as HTMLInputElement).checked
     }
   })
   backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); if (editingAvatarId) { editingAvatarId = null; draw() } else if (view === 'menu') close(); else { view = 'menu'; draw(); backdrop.querySelector<HTMLButtonElement>('button')?.focus() } } else trapBlobbenMenuFocus(event, backdrop) })
@@ -1915,7 +1920,7 @@ function renderSetupUtilityModal() {
         ${customCardPresets.length ? `<div class="custom-card-presets"><div class="custom-card-presets-heading"><h3>Eigene Einstellungen</h3><span>${customCardPresets.length} / 3</span></div>${customCardPresets.map((preset) => `<div class="custom-card-preset player-row${selectedCardPreset.type === 'custom' && selectedCardPreset.id === preset.id ? ' is-selected' : ''}"><button type="button" class="custom-card-preset-icon" data-edit-custom-preset="${preset.id}" aria-label="${escapeHtml(preset.name)} bearbeiten" title="${escapeHtml(preset.name)} bearbeiten"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 4.3-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.2-12.9 2.7 2.7"></path></svg></button><button type="button" class="custom-card-preset-select" data-select-custom-preset="${preset.id}" aria-pressed="${selectedCardPreset.type === 'custom' && selectedCardPreset.id === preset.id}"><strong>${escapeHtml(preset.name)}</strong></button><button type="button" class="player-remove delete-card-preset" data-delete-custom-preset="${preset.id}" aria-label="${escapeHtml(preset.name)} löschen" title="${escapeHtml(preset.name)} löschen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"></path></svg></button></div>`).join('')}</div>` : ''}
         <button type="button" class="customize-card-rules" data-customize-card-rules ${customCardPresets.length >= 3 ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 4.3-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.2-12.9 2.7 2.7"></path></svg><strong>${customCardPresets.length >= 3 ? 'Maximal 3 Einstellungen' : 'Individuell gestalten'}</strong><span aria-hidden="true">${customCardPresets.length >= 3 ? '✓' : '›'}</span></button>
       </section>
-      ${activeGame === 'klatschen' ? `<label class="blobben-used-card-setting"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" data-blobben-used-review ${localStorage.getItem('blobba-blobben-used-card-review') !== 'false' ? 'checked' : ''}><i aria-hidden="true"></i></label>` : ''}
+      ${activeGame === 'klatschen' ? usedCardReviewSettingMarkup(localStorage.getItem('blobba-blobben-used-card-review') !== 'false', 'data-blobben-used-review') : ''}
       <button class="game-button primary" type="button" data-save-setup-rules>Übernehmen</button>
       ${cardPresetPendingDeleteId ? renderCardPresetDeleteDialog(cardPresetPendingDeleteId) : ''}
     </article>
