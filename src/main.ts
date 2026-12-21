@@ -42,6 +42,7 @@ import heroLogoNeon from './assets/überschrift/blobba-logo-neon-original.png'
 import heroLogoNeonMobile from './assets/überschrift/blobba-logo-neon-mobile.png'
 import heroLogoNeonNew from './assets/überschrift bild/2ebf5e57-5e17-4282-ab95-d4ab0df2624c.png'
 import heroLogoGreenTest from './assets/überschrift bild/74c61f57-a1fb-48b6-aef8-5bba37f93b4d.png'
+import blobbenHeadingImage from './assets/blobben bild/Glossy 3D-Bubble-Schriftzug BLOBBEN.png'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 startLocalization()
@@ -153,13 +154,15 @@ function showBlobbenSettingsMenu() {
   backdrop.className = 'game-leave-backdrop blobben-game-menu blobben-settings-backdrop'
   let view: 'menu' | 'players' | 'rules' = 'menu'
   let draftPlayers: KlatschenPlayer[] = []
+  let editingAvatarId: string | null = null
   let error = ''
   const isOnline = setupMode === 'online' && Boolean(onlineGroup.groupId)
   const close = () => { backdrop.remove(); (trigger?.isConnected ? trigger : game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]'))?.focus({ preventScroll: true }) }
   const draw = () => {
+    const previousScrollTop = backdrop.querySelector<HTMLElement>('.blobben-player-editor')?.scrollTop ?? 0
     let content = ''
     if (view === 'menu') {
-      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler hinzufügen oder entfernen</button><button type="button" class="game-button" data-menu-view="rules">Spieleinstellungen</button><button type="button" class="game-button" data-menu-close>Schließen</button></div>`
+      content = `<h2 id="blobben-settings-title">Einstellungen</h2><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="players">Spieler bearbeiten</button><button type="button" class="game-button" data-menu-view="rules">Spieleinstellungen</button><button type="button" class="game-button" data-menu-close>Schließen</button></div>`
     } else if (view === 'rules') {
       const checked = localStorage.getItem('blobba-blobben-used-card-review') !== 'false'
       content = `<h2 id="blobben-settings-title">Spieleinstellungen</h2><label class="blobben-menu-toggle"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" data-menu-used-review ${checked ? 'checked' : ''}></label><div class="blobben-menu-actions"><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
@@ -169,16 +172,14 @@ function showBlobbenSettingsMenu() {
       const current = getKlatschenState()
       const currentId = current.players[current.currentPlayerIndex]?.id
       const locked = current.phase === 'card' || current.detectiveReviewPending || current.usedCardsReviewPending
-      const rows = draftPlayers.map((player, index) => {
-        const selectedAvatar = avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? ''
-        const cannotRemove = draftPlayers.length <= 1 || (locked && player.id === currentId)
-        return `<div class="blobben-menu-player"><span class="blobben-menu-avatar" style="--avatar-ring:${escapeHtml(player.avatarColor)}">${player.avatar ? `<img src="${escapeHtml(player.avatar)}" alt="">` : '👤'}</span><input data-menu-player-name="${index}" maxlength="24" aria-label="Name Spieler ${index + 1}" value="${escapeHtml(player.name)}"><select data-menu-player-avatar="${index}" aria-label="Profilbild Spieler ${index + 1}"><option value="">Standardbild</option>${avatarOptions.map((avatar) => `<option value="${escapeHtml(avatar.id)}" ${avatar.id === selectedAvatar ? 'selected' : ''}>${escapeHtml(avatar.label)}</option>`).join('')}</select><button type="button" class="game-button" data-menu-remove="${index}" aria-label="${escapeHtml(player.name)} entfernen" ${cannotRemove ? 'disabled' : ''}>✕</button></div>`
-      }).join('')
-      const availableProfiles = profileStore.profiles.filter((profile) => !draftPlayers.some((player) => player.id === profile.id))
-      const profilePicker = availableProfiles.length ? `<div class="blobben-menu-profile"><select data-menu-profile aria-label="Gespeichertes Profil auswählen">${availableProfiles.map((profile) => `<option value="${escapeHtml(profile.id)}">${escapeHtml(profile.name)}</option>`).join('')}</select><button type="button" class="game-button" data-menu-add-profile>Profil hinzufügen</button></div>` : ''
-      content = `<h2 id="blobben-settings-title">Mitspieler</h2><div class="blobben-menu-player-list">${rows}</div>${profilePicker}<button type="button" class="game-button" data-menu-add>+ Spieler hinzufügen</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div>`
+      const setupPlayers: SetupPlayer[] = draftPlayers.map((player) => ({ id: player.id, profileId: player.id, name: player.name, avatarId: avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null, avatar: player.avatar, avatarColor: player.avatarColor }))
+      const editingPlayer = setupPlayers.find((player) => player.id === editingAvatarId)
+      const modeSwitch = `<div class="setup-mode-switch" aria-label="Spielmodus"><button class="game-button primary is-active" type="button" aria-pressed="true">Offline</button><button class="game-button is-inactive" type="button" aria-pressed="false" disabled>Online</button></div>`
+      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten"><img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN"><div class="setup-panel setup-game-panel">${modeSwitch}<section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
     }
-    backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
+    backdrop.innerHTML = view === 'players' && !isOnline ? content : `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
+    const playerEditor = backdrop.querySelector<HTMLElement>('.blobben-player-editor')
+    if (playerEditor) playerEditor.scrollTop = previousScrollTop
   }
   backdrop.addEventListener('click', (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
@@ -186,21 +187,23 @@ function showBlobbenSettingsMenu() {
     if (button.hasAttribute('data-menu-close')) { close(); return }
     if (button.dataset.menuView) {
       view = button.dataset.menuView as typeof view
-      if (view === 'players') draftPlayers = getKlatschenState().players
+      if (view === 'players') draftPlayers = getKlatschenState().players.map((player, index) => ({ ...player, name: player.name || defaultPlayerName(index + 1) }))
+      editingAvatarId = null
       error = ''
       draw(); return
     }
-    if (button.dataset.menuRemove !== undefined) { draftPlayers.splice(Number(button.dataset.menuRemove), 1); draw(); return }
-    if (button.hasAttribute('data-menu-add-profile')) {
-      const selectedId = backdrop.querySelector<HTMLSelectElement>('[data-menu-profile]')?.value
-      const profile = profileStore.profiles.find((item) => item.id === selectedId)
-      if (profile && !draftPlayers.some((player) => player.id === profile.id)) draftPlayers.push({ id: profile.id, name: profile.name, avatar: avatarSource(profile.avatarId), avatarColor: avatarColor(profile.avatarId), drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
-      draw(); return
+    if (button.dataset.removePlayer !== undefined) { draftPlayers = draftPlayers.filter((player) => player.id !== button.dataset.removePlayer); draw(); return }
+    if (button.dataset.editPlayerAvatar !== undefined) { editingAvatarId = button.dataset.editPlayerAvatar; draw(); return }
+    if (button.hasAttribute('data-close-player-avatar')) { editingAvatarId = null; draw(); return }
+    if (button.dataset.playerAvatarId && editingAvatarId) {
+      const player = draftPlayers.find((item) => item.id === editingAvatarId)
+      if (player) { player.avatar = avatarSource(button.dataset.playerAvatarId); player.avatarColor = avatarColor(button.dataset.playerAvatarId) }
+      editingAvatarId = null; draw(); return
     }
     if (button.hasAttribute('data-menu-add')) {
       const setup = createLocalPlayer(draftPlayers.length + 1)
       draftPlayers.push({ id: setup.profileId, name: setup.name, avatar: setup.avatar, avatarColor: setup.avatarColor, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
-      draw(); return
+      draw(); backdrop.querySelectorAll<HTMLInputElement>('.blobben-player-editor [data-player-entry]').item(draftPlayers.length - 1)?.focus(); return
     }
     if (button.hasAttribute('data-menu-save-players')) {
       if (draftPlayers.some((player) => !player.name.trim())) { error = 'Bitte gib für alle Spieler einen Namen ein.'; draw(); return }
@@ -223,7 +226,10 @@ function showBlobbenSettingsMenu() {
   })
   backdrop.addEventListener('input', (event) => {
     const input = event.target as HTMLInputElement
-    if (input.dataset.menuPlayerName !== undefined) draftPlayers[Number(input.dataset.menuPlayerName)]!.name = input.value
+    if (input.dataset.playerEntry !== undefined) {
+      const player = draftPlayers.find((item) => item.id === input.dataset.playerEntry)
+      if (player) player.name = input.value
+    }
   })
   backdrop.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement | HTMLSelectElement
@@ -240,15 +246,8 @@ function showBlobbenSettingsMenu() {
         }
       }
     }
-    if (input.dataset.menuPlayerAvatar !== undefined) {
-      const player = draftPlayers[Number(input.dataset.menuPlayerAvatar)]!
-      player.avatar = avatarSource(input.value)
-      player.avatarColor = avatarColor(input.value)
-      const preview = input.closest('.blobben-menu-player')?.querySelector<HTMLElement>('.blobben-menu-avatar')
-      if (preview) { preview.style.setProperty('--avatar-ring', player.avatarColor); preview.innerHTML = player.avatar ? `<img src="${escapeHtml(player.avatar)}" alt="">` : '👤' }
-    }
   })
-  backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); if (view === 'menu') close(); else { view = 'menu'; draw(); backdrop.querySelector<HTMLButtonElement>('button')?.focus() } } else trapBlobbenMenuFocus(event, backdrop) })
+  backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); if (editingAvatarId) { editingAvatarId = null; draw() } else if (view === 'menu') close(); else { view = 'menu'; draw(); backdrop.querySelector<HTMLButtonElement>('button')?.focus() } } else trapBlobbenMenuFocus(event, backdrop) })
   draw()
   app.append(backdrop)
   backdrop.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
@@ -2192,15 +2191,15 @@ function renderOnlineSetupContent() {
   </section>`
 }
 
-function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean }) {
+function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean; inGame?: boolean; lockedPlayerId?: string }) {
   return `<div class="player-table" role="list">${playerList.map((player, index) => `<div class="player-row" role="listitem" data-player-row="${player.id}">
     ${options.editable
       ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${player.id}" aria-label="Profilbild von ${escapeHtml(player.name || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
       : playerAvatarMarkup(player)}
     ${options.editable
-      ? playerNameInputMarkup(player, index)
+      ? playerNameInputMarkup(player, index, options.inGame)
       : `<strong class="player-name">${escapeHtml(player.name || defaultPlayerName(index + 1))}</strong>`}
-    ${options.canRemove ? removePlayerButtonMarkup(player.id, playerList.length === 1) : ''}
+    ${options.canRemove ? removePlayerButtonMarkup(player.id, playerList.length === 1 || player.id === options.lockedPlayerId) : ''}
   </div>`).join('')}</div>`
 }
 
@@ -2211,6 +2210,10 @@ function removePlayerButtonMarkup(playerId: string, disabled: boolean) {
 function renderPlayerAvatarEditor() {
   const player = players.find((item) => item.id === avatarEditorPlayerId)
   if (!player) return ''
+  return renderPlayerAvatarEditorMarkup(player)
+}
+
+function renderPlayerAvatarEditorMarkup(player: SetupPlayer) {
   return `<div class="setup-modal-backdrop player-avatar-modal" role="dialog" aria-modal="true" aria-labelledby="player-avatar-title">
     <div class="setup-modal player-avatar-dialog">
       <h2 id="player-avatar-title">Profilbild für ${escapeHtml(player.name)}</h2>
@@ -2223,9 +2226,9 @@ function renderPlayerAvatarEditor() {
   </div>`
 }
 
-function playerNameInputMarkup(player: SetupPlayer, index: number) {
+function playerNameInputMarkup(player: SetupPlayer, index: number, inGame = false) {
   const safeId = player.id.replace(/[^a-zA-Z0-9_-]/g, '-')
-  return `<input class="player-entry-input" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${player.id}" value="${escapeHtml(player.name || defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
+  return `<input class="player-entry-input${inGame ? ' is-active-player-input' : ''}" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${player.id}" value="${escapeHtml(player.name || defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${inGame || activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
 }
 
 function renderOnlineModal() {

@@ -87,15 +87,39 @@ html[data-theme-choice='green'] .blobben-menu-toggle { display: flex; align-item
 html[data-theme-choice='green'] .blobben-menu-toggle span { display: grid; gap: 5px; }
 html[data-theme-choice='green'] .blobben-menu-toggle small { color: #c6e5e2; line-height: 1.35; }
 html[data-theme-choice='green'] .blobben-menu-toggle input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: #8864b7; }
-html[data-theme-choice='green'] .blobben-menu-player-list { display: grid; gap: 8px; max-height: min(38dvh, 330px); overflow-y: auto; overscroll-behavior: contain; }
-html[data-theme-choice='green'] .blobben-menu-player { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(78px, .8fr) 44px; align-items: center; gap: 6px; }
-html[data-theme-choice='green'] .blobben-menu-avatar { display: grid; width: 36px; height: 36px; overflow: hidden; place-items: center; border: 2px solid var(--avatar-ring); border-radius: 50%; box-sizing: border-box; background: #00383e; }
-html[data-theme-choice='green'] .blobben-menu-avatar img { width: 100%; height: 100%; object-fit: cover; }
-html[data-theme-choice='green'] .blobben-menu-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-html[data-theme-choice='green'] :is(.blobben-menu-player input, .blobben-menu-player select, .blobben-menu-profile select) { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--green-border); border-radius: 10px; color: white; background: #00383e; font: inherit; }
-html[data-theme-choice='green'] .blobben-menu-player .game-button { padding: 4px; }
 html[data-theme-choice='green'] .blobben-menu-hint { color: #c6e5e2; font-size: .85rem; }
 html[data-theme-choice='green'] .blobben-menu-error { color: #ffd05a; }
+html[data-theme-choice='green'] .blobben-player-editor.busfahrer-page.player-selection-page {
+  position: relative;
+  inset: auto;
+  width: min(620px, 100%);
+  height: auto;
+  min-height: 0;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  background: transparent;
+}
+html[data-theme-choice='green'] .blobben-player-editor::before,
+html[data-theme-choice='green'] .blobben-player-editor::after { display: none; }
+html[data-theme-choice='green'] .blobben-player-editor-logo {
+  display: block;
+  width: min(240px, 52%);
+  height: clamp(42px, 9dvh, 68px);
+  margin: 0 auto 10px;
+  object-fit: contain;
+}
+html[data-theme-choice='green'] .blobben-player-editor .setup-game-panel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+html[data-theme-choice='green'] .blobben-player-editor .offline-panel { max-height: none; overflow: visible; }
+html[data-theme-choice='green'] .blobben-player-editor .player-entry-input.is-active-player-input { pointer-events: auto; }
+html[data-theme-choice='green'] .blobben-player-editor .player-avatar-modal { position: fixed; }
 
 /* The home filter uses the same petrol surfaces as its controls. */
 html[data-theme-choice='green'] .home-page .category-menu {
