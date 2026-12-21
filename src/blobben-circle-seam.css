@@ -1,5 +1,5 @@
-/* The first card already sits behind the last one. Do not cover their join
-   with the extra half-card used by the other themes. */
+/* Keep the seam slot measurable for the circle layout while hiding the
+   extra half-card that covers the real overlap in the green theme. */
 html[data-theme-choice='green'] #klatschen-game .klatschen-circle-seam {
-  display: none;
+  visibility: hidden;
 }
