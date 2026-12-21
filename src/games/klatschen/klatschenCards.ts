@@ -106,7 +106,7 @@ export const klatschenCards: KlatschenCard[] = [
 export const specialKlatschenCards: KlatschenCard[] = [
   { id: 'green-reverse', title: 'Reverse', symbol: '🔁', description: 'Wenn du Schlücke bekommen sollst, darfst du sie an eine andere Person weitergeben. Diese blobbt stattdessen. Danach ist die Karte verbraucht.', type: 'collectible-action', keepUntilUsed: true },
   { id: 'green-detective', title: 'Detektiv', symbol: '✉️', description: 'Lies deine geheime Aufgabe und führe sie aus.', type: 'custom' },
-  { id: 'green-doppelganger', title: 'Doppelgänger', symbol: '👥', description: 'Such dir eine Person aus und mach sie nach. Die anderen raten, wen du darstellst. Wer falsch rät, blobbt einmal. Wenn niemand richtig rät, blobbst du selbst einmal.', type: 'custom' },
+  { id: 'green-doppelganger', title: 'Doppelgänger', symbol: '👥', description: 'Such dir eine Person aus und mach sie nach. Die anderen raten, wer gemeint ist. Du und die erste Person, die richtig rät, dürft jeweils zwei Schlücke verteilen – aber nicht aneinander.', type: 'custom' },
   { id: 'green-mind-reading', title: 'Gedankenlesen', symbol: '💭', description: 'Wähle zwei Personen. Beide antworten gleichzeitig mit einem Wort. Bei verschiedenen Antworten blobben beide zweimal; bei gleicher Antwort blobbst du selbst zweimal.', type: 'custom', amount: 2 },
 ]
 

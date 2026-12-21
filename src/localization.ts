@@ -145,7 +145,7 @@ const cardCopy: Record<string, string> = {
   'double-clap': 'Use this card to double how many times a person must blobb for any action.',
   'green-reverse': 'If you are told to take sips, you may pass them to another person instead. They blobb in your place. The card is then used up.',
   'green-detective': 'Read your secret task and complete it.',
-  'green-doppelganger': 'Choose someone and imitate them. The others guess who you are portraying. Anyone who guesses wrong blobbs once. If nobody guesses correctly, you blobb once.',
+  'green-doppelganger': 'Choose someone and imitate them. The others guess who it is. You and the first person to guess correctly each get to assign two sips – but not to each other.',
   'green-mind-reading': 'Choose two people. They answer at the same time using one word. If their answers differ, they both blobb twice; if they match, you blobb twice.',
 }
 const ruleCopy = [
