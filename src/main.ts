@@ -1834,7 +1834,7 @@ function renderModeMenu() {
     : 'player-selection-busfahrer'
   const useSeparateSetupTitle = true
   const setupPanel = `<div class="setup-panel setup-game-panel">
-    ${renderModeSwitch()}
+    ${appTheme === 'green' && activeGame === 'klatschen' ? '' : renderModeSwitch()}
     ${setupMode === 'offline' ? renderOfflineSetupContent() : renderOnlineSetupContent()}
   </div>`
   setupShell(`${setupPanel}${renderOnlineModal()}${renderSetupUtilityModal()}`, '', gameTitle(), 'BLOBBA präsentiert', `player-selection-page ${gameLayoutClass}`, useSeparateSetupTitle)
