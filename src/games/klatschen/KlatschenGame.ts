@@ -176,8 +176,15 @@ function publish() {
   options.onStateChange?.(structuredClone(state))
 }
 
+function circleSlotAngle(slot: number) {
+  // In the green circle the final card lands exactly on the first one.
+  // Both remain independent, drawable slots; all other slots share the ring evenly.
+  const closesOnFirst = document.documentElement.dataset.themeChoice === 'green' && state.deck.length > 2
+  return (slot / (closesOnFirst ? state.deck.length - 1 : state.deck.length)) * 360
+}
+
 function cardBackMarkup(slot: number) {
-  const angle = (slot / state.deck.length) * 360
+  const angle = circleSlotAngle(slot)
   const present = state.remainingSlots.includes(slot)
   const layer = slot === 0 ? 0 : state.deck.length - slot + 1
   return `<div class="klatschen-circle-slot ${present ? '' : 'is-empty'}" style="--slot-angle:${angle}deg;--slot-layer:${layer}" aria-hidden="${present ? 'false' : 'true'}">${present ? `<div class="klatschen-card-back"><span><i>B</i>B</span></div>` : ''}</div>`
@@ -187,7 +194,8 @@ function circleMarkup() {
   const seam = document.documentElement.dataset.themeChoice !== 'green' && state.remainingSlots.includes(0)
     ? `<div class="klatschen-circle-slot klatschen-circle-seam" style="--slot-angle:0deg;--slot-layer:${state.deck.length + 2}" aria-hidden="true"><div class="klatschen-card-back"><span><i>B</i>B</span></div></div>`
     : ''
-  return `<div class="klatschen-card-circle${dealAnimationActive ? ' is-dealing' : ''}" aria-label="Kartenkreis">${state.deck.map((_, slot) => cardBackMarkup(slot)).join('')}${seam}</div>`
+  const closesOnFirst = document.documentElement.dataset.themeChoice === 'green' && state.deck.length > 2
+  return `<div class="klatschen-card-circle${closesOnFirst ? ' closes-on-first' : ''}${dealAnimationActive ? ' is-dealing' : ''}" aria-label="Kartenkreis">${state.deck.map((_, slot) => cardBackMarkup(slot)).join('')}${seam}</div>`
 }
 
 function playerTurnMarkup() {
@@ -426,7 +434,7 @@ function renderTurn() {
 }
 
 function drawnCardMarkup(card: KlatschenCard) {
-  const angle = ((state.drawnSlot ?? 0) / state.deck.length) * 360
+  const angle = circleSlotAngle(state.drawnSlot ?? 0)
   const settled = state.drawIndex <= lastAnimatedDrawIndex
   const activeEffect = card.id === 'duel-thumb' ? null : effectIconName(card.id)
   const effectClass = activeEffect ? ` is-effect-card effect-${activeEffect}` : ''
