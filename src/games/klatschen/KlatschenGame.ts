@@ -125,7 +125,7 @@ function partnerGroupDisplay(player: KlatschenPlayer) {
 }
 
 function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
-  const players = setups.map((player, index) => ({ ...player, id: player.id ?? `${index}-${player.name}`, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null }))
+  const players = setups.map((player, index) => ({ ...player, name: player.name.trim() || defaultKlatschenPlayerName(index), id: player.id ?? `${index}-${player.name}`, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null }))
   const partnerCardCount = Math.max(0, players.length - 2)
   const deck = klatschenCardGroups.flatMap(({ title, cards }) => {
     const defaultCount = title === 'Blobb-Partner' ? partnerCardCount : defaultKlatschenCardCount(title, cards.length)
@@ -1005,12 +1005,17 @@ export function restartKlatschenGame() {
   publish()
 }
 
+function defaultKlatschenPlayerName(index: number) {
+  return `${document.documentElement.lang === 'en' ? 'Player' : 'Spieler'} ${index + 1}`
+}
+
 export function applyKlatschenState(nextState: KlatschenGameState) {
   const previous = root ? structuredClone(state) : null
   const startsDeal = previous?.phase === 'rule' && nextState.phase === 'turn'
   if (startsDeal) dealAnimationActive = true
   state = structuredClone(nextState)
-  state.players.forEach((player) => {
+  state.players.forEach((player, index) => {
+    player.name = player.name.trim() || defaultKlatschenPlayerName(index)
     player.heldCards ??= []
     player.partnerIds ??= []
     player.detectiveTask ??= null
@@ -1048,7 +1053,8 @@ export function mountKlatschen(target: HTMLElement, players: KlatschenPlayerSetu
   const shouldStartImmediately = !gameOptions.initialState || state.phase === 'rule'
   if (state.phase === 'rule') state.phase = 'turn'
   dealAnimationActive = shouldStartImmediately
-  state.players.forEach((player) => {
+  state.players.forEach((player, index) => {
+    player.name = player.name.trim() || defaultKlatschenPlayerName(index)
     player.heldCards ??= []
     player.partnerIds ??= []
     player.detectiveTask ??= null

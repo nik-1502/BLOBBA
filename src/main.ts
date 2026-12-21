@@ -200,7 +200,7 @@ function showBlobbenSettingsMenu() {
     if (button.hasAttribute('data-menu-apply')) { applyUsedReview(); close(); return }
     if (button.dataset.menuView) {
       view = button.dataset.menuView as typeof view
-      if (view === 'players') draftPlayers = getKlatschenState().players.map((player, index) => ({ ...player, name: player.name || defaultPlayerName(index + 1) }))
+      if (view === 'players') draftPlayers = getKlatschenState().players.map((player, index) => ({ ...player, name: player.name.trim() || defaultPlayerName(index + 1) }))
       editingAvatarId = null
       error = ''
       draw(); return
@@ -219,13 +219,12 @@ function showBlobbenSettingsMenu() {
       draw(); backdrop.querySelectorAll<HTMLInputElement>('.blobben-player-editor [data-player-entry]').item(draftPlayers.length - 1)?.focus(); return
     }
     if (button.hasAttribute('data-menu-save-players')) {
-      if (draftPlayers.some((player) => !player.name.trim())) { error = 'Bitte gib für alle Spieler einen Namen ein.'; draw(); return }
       const state = getKlatschenState()
       const oldPlayers = state.players
       const oldCurrent = oldPlayers[state.currentPlayerIndex]!
       const remainingIds = new Set(draftPlayers.map((player) => player.id))
       const nextId = remainingIds.has(oldCurrent.id) ? oldCurrent.id : oldPlayers.slice(state.currentPlayerIndex + 1).concat(oldPlayers.slice(0, state.currentPlayerIndex)).find((player) => remainingIds.has(player.id))?.id
-      state.players = draftPlayers.map((player) => ({ ...player, name: player.name.trim(), partnerIds: player.partnerIds.filter((id) => remainingIds.has(id)), detectiveTask: player.detectiveTask && oldPlayers.length !== draftPlayers.length ? { ...player.detectiveTask, turnsRemaining: Math.ceil(player.detectiveTask.turnsRemaining * draftPlayers.length / oldPlayers.length) } : player.detectiveTask }))
+      state.players = draftPlayers.map((player, index) => ({ ...player, name: player.name.trim() || defaultPlayerName(index + 1), partnerIds: player.partnerIds.filter((id) => remainingIds.has(id)), detectiveTask: player.detectiveTask && oldPlayers.length !== draftPlayers.length ? { ...player.detectiveTask, turnsRemaining: Math.ceil(player.detectiveTask.turnsRemaining * draftPlayers.length / oldPlayers.length) } : player.detectiveTask }))
       state.currentPlayerIndex = Math.max(0, state.players.findIndex((player) => player.id === nextId))
       if (!remainingIds.has(oldCurrent.id)) {
         const nextPlayer = state.players[state.currentPlayerIndex]!
@@ -244,6 +243,14 @@ function showBlobbenSettingsMenu() {
       const player = draftPlayers.find((item) => item.id === input.dataset.playerEntry)
       if (player) player.name = input.value
     }
+  })
+  backdrop.addEventListener('focusout', (event) => {
+    const input = event.target as HTMLInputElement
+    if (input.dataset.playerEntry === undefined || input.value.trim()) return
+    const index = draftPlayers.findIndex((player) => player.id === input.dataset.playerEntry)
+    if (index < 0) return
+    input.value = defaultPlayerName(index + 1)
+    draftPlayers[index]!.name = input.value
   })
   backdrop.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement | HTMLSelectElement
@@ -2198,11 +2205,11 @@ function renderOnlineSetupContent() {
 function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean; inGame?: boolean; lockedPlayerId?: string }) {
   return `<div class="player-table" role="list">${playerList.map((player, index) => `<div class="player-row" role="listitem" data-player-row="${player.id}">
     ${options.editable
-      ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${player.id}" aria-label="Profilbild von ${escapeHtml(player.name || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
+      ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${player.id}" aria-label="Profilbild von ${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
       : playerAvatarMarkup(player)}
     ${options.editable
       ? playerNameInputMarkup(player, index, options.inGame)
-      : `<strong class="player-name">${escapeHtml(player.name || defaultPlayerName(index + 1))}</strong>`}
+      : `<strong class="player-name">${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))}</strong>`}
     ${options.canRemove ? removePlayerButtonMarkup(player.id, playerList.length === 1 || player.id === options.lockedPlayerId) : ''}
   </div>`).join('')}</div>`
 }
@@ -2232,7 +2239,7 @@ function renderPlayerAvatarEditorMarkup(player: SetupPlayer) {
 
 function playerNameInputMarkup(player: SetupPlayer, index: number, inGame = false) {
   const safeId = player.id.replace(/[^a-zA-Z0-9_-]/g, '-')
-  return `<input class="player-entry-input${inGame ? ' is-active-player-input' : ''}" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${player.id}" value="${escapeHtml(player.name || defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${inGame || activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
+  return `<input class="player-entry-input${inGame ? ' is-active-player-input' : ''}" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${player.id}" value="${escapeHtml(player.name.trim() ? player.name : defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${inGame || activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
 }
 
 function renderOnlineModal() {
@@ -2280,6 +2287,7 @@ function bindOfflineSetup() {
   }))
   app.querySelectorAll<HTMLInputElement>('[data-player-entry]').forEach((input) => {
     input.addEventListener('focus', () => handlePlayerInputFocus(input))
+    input.addEventListener('blur', () => { if (input.dataset.playerEntry) finishPlayerNameEditing(input.dataset.playerEntry) })
     input.addEventListener('click', (event) => event.stopPropagation())
     input.addEventListener('input', () => {
       clearPlayerNameSelection(input)
@@ -2474,8 +2482,11 @@ function finishPlayerNameEditing(playerId: string) {
   if (previousName === undefined) return
   const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${playerId}"]`)
   if (input && input.value.trim().length === 0) {
-    input.value = previousName
-    players = players.map((player) => player.id === playerId ? { ...player, name: previousName } : player)
+    const index = players.findIndex((player) => player.id === playerId)
+    if (index >= 0) {
+      input.value = defaultPlayerName(index + 1)
+      players = players.map((player) => player.id === playerId ? { ...player, name: input.value } : player)
+    }
   }
   playerNameBeforeEditing.delete(playerId)
 }
