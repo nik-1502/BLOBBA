@@ -917,28 +917,23 @@ function updateGreenCircleSeam() {
   const last = circle?.querySelectorAll<HTMLElement>('.klatschen-circle-slot:not(.klatschen-circle-seam)').item(state.deck.length - 1)
   if (!seam || !last) return
   if (!state.remainingSlots.includes(state.deck.length - 1)) {
-    seam.style.clipPath = 'none'
+    seam.style.visibility = 'hidden'
     return
   }
+  seam.style.visibility = 'visible'
 
-  // Cut the last card's actual rotated outline out of the first-card overlay.
-  // This keeps the final card in front without making an artificial straight seam.
-  const firstRect = seam.parentElement!.getBoundingClientRect()
+  // Place a copy of the last card exactly over the real one, clipped by the
+  // first card's slot. The last card keeps its own natural edge at the join.
+  const seamSlot = seam.parentElement!
+  const firstRect = seamSlot.getBoundingClientRect()
   const lastRect = last.getBoundingClientRect()
   const angle = -2 * Math.PI / state.deck.length
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const width = lastRect.width / (Math.abs(cos) + 1.4 * Math.abs(sin))
-  const height = width * 1.4
-  const centerX = lastRect.left + lastRect.width / 2 - firstRect.left
-  const centerY = lastRect.top + lastRect.height / 2 - firstRect.top
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => {
-    const px = x! * width / 2
-    const py = y! * height / 2
-    return `${centerX + px * cos - py * sin}px ${centerY + px * sin + py * cos}px`
-  })
-  const outer = ['-2px -2px', `${firstRect.width + 2}px -2px`, `${firstRect.width + 2}px ${firstRect.height + 2}px`, `-2px ${firstRect.height + 2}px`, '-2px -2px']
-  seam.style.clipPath = `polygon(evenodd, ${[...outer, ...corners, corners[0]!, outer[0]!].join(', ')})`
+  const scale = firstRect.width / seamSlot.offsetWidth || 1
+  const centerX = (lastRect.left + lastRect.width / 2 - firstRect.left) / scale
+  const centerY = (lastRect.top + lastRect.height / 2 - firstRect.top) / scale
+  seam.style.left = `${centerX - seamSlot.offsetWidth / 2}px`
+  seam.style.top = `${centerY - seamSlot.offsetHeight / 2}px`
+  seam.style.transform = `rotate(${angle}rad)`
 }
 
 function updateMiddleLayout() {
