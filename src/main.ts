@@ -49,6 +49,20 @@ import heroLogoNeonMobile from './assets/überschrift/blobba-logo-neon-mobile.pn
 import heroLogoNeonNew from './assets/überschrift bild/2ebf5e57-5e17-4282-ab95-d4ab0df2624c.png'
 import heroLogoGreenTest from './assets/überschrift bild/74c61f57-a1fb-48b6-aef8-5bba37f93b4d.png'
 import blobbenHeadingImage from './assets/blobben bild/Glossy 3D-Bubble-Schriftzug BLOBBEN.png'
+import busfahrerHomeImagePortrait from './assets/home-mobile/BLOBB-FAHRER_576w.webp'
+import blobbenHomeImagePortrait from './assets/home-mobile/BLOBBEN_576w.webp'
+import heroLogoGreenPortrait from './assets/home-mobile/BLOBBA_Schriftzug_832w.webp'
+
+const HOME_ART_PORTRAIT_MEDIA = '(max-width: 430px) and (orientation: portrait)'
+
+function homePortraitSource(src: string) {
+  return `<source media="${HOME_ART_PORTRAIT_MEDIA}" type="image/webp" srcset="${src}">`
+}
+
+function homeTileImage(src: string, portraitSrc?: string) {
+  const img = `<img class="busfahrer-button-image" src="${src}" alt="">`
+  return portraitSrc ? `<picture class="home-tile-picture">${homePortraitSource(portraitSrc)}${img}</picture>` : img
+}
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 startLocalization()
@@ -1581,6 +1595,7 @@ function renderHome() {
     <header class="hero-header">
       ${usesNewDarkStyle()
         ? `<picture class="hero-logo-picture hero-logo-picture-new">
+            ${appTheme === 'green' ? homePortraitSource(heroLogoGreenPortrait) : ''}
             <img class="hero-logo" src="${appTheme === 'green' ? heroLogoGreenTest : heroLogoNeonNew}" alt="BLOBBA">
           </picture>`
         : appTheme === 'neon'
@@ -1619,7 +1634,9 @@ function renderHome() {
             <i class="premium-game-frame-channel"></i>
             <i class="premium-game-frame-details"></i>
           </span>
-          <img class="busfahrer-button-image" src="${appTheme === 'green' ? busfahrerHomeImageGreen : usesNewDarkStyle() ? busfahrerGameImageNeonNew : appTheme === 'neon' ? busfahrerGameImageNeon : busfahrerGameImage}" alt="">
+          ${appTheme === 'green'
+            ? homeTileImage(busfahrerHomeImageGreen, busfahrerHomeImagePortrait)
+            : homeTileImage(usesNewDarkStyle() ? busfahrerGameImageNeonNew : appTheme === 'neon' ? busfahrerGameImageNeon : busfahrerGameImage)}
           <span class="busfahrer-button-label">BLOBB-FAHRER</span>
         </button>
         ${favoriteHeartMarkup('blobfahrer')}
@@ -1631,7 +1648,9 @@ function renderHome() {
             <i class="premium-game-frame-channel"></i>
             <i class="premium-game-frame-details"></i>
           </span>
-          <img class="busfahrer-button-image" src="${appTheme === 'green' ? blobbenHomeImageGreen : usesNewDarkStyle() ? blobbenGameImageNeonNew : appTheme === 'neon' ? blobbenGameImageNeon : blobbenGameImage}" alt="">
+          ${appTheme === 'green'
+            ? homeTileImage(blobbenHomeImageGreen, blobbenHomeImagePortrait)
+            : homeTileImage(usesNewDarkStyle() ? blobbenGameImageNeonNew : appTheme === 'neon' ? blobbenGameImageNeon : blobbenGameImage)}
           <span class="busfahrer-button-label">BLOBBEN</span>
         </button>
         ${favoriteHeartMarkup('blobben')}
