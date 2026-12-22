@@ -1,8 +1,47 @@
+import { isAuroraTheme } from './auroraArt.ts'
+
 const avatarModules = import.meta.glob('./assets/profil-Bilder-optimiert/*.png', {
   eager: true,
   query: '?url',
   import: 'default',
 }) as Record<string, string>
+
+const octiModules = import.meta.glob('./assets/aurora/octi-skins/*.webp', {
+  eager: true, query: '?url', import: 'default',
+}) as Record<string, string>
+
+type OctiSkin = { id: string; label: string; fallback: string; color: string }
+
+// Separate identity from rendering: the original nine avatar IDs and their
+// pictures remain canonical. A skin selected in Aurora survives mode changes.
+const octiSkins: OctiSkin[] = [
+  { id: 'octi-classic', label: 'Classic', fallback: 'shot', color: '#A8E8E3' },
+  { id: 'octi-cowboy', label: 'Cowboy', fallback: 'bier', color: '#E8B675' },
+  { id: 'octi-pirate', label: 'Pirat', fallback: 'wein', color: '#F09595' },
+  { id: 'octi-monkey', label: 'Affe', fallback: 'champagner', color: '#CECD8B' },
+  { id: 'octi-astronaut', label: 'Astronaut', fallback: 'bierpong', color: '#A3C9F0' },
+  { id: 'octi-knight', label: 'Ritter', fallback: 'shot', color: '#C8D6E4' },
+  { id: 'octi-wizard', label: 'Magier', fallback: 'wuerfel', color: '#C0A2EF' },
+  { id: 'octi-surfer', label: 'Surfer', fallback: 'cocktail', color: '#9AE6B8' },
+  { id: 'octi-chef', label: 'Koch', fallback: 'whisky', color: '#F2B592' },
+  { id: 'octi-ninja', label: 'Ninja', fallback: 'shot', color: '#B1B8CE' },
+  { id: 'octi-robot', label: 'Roboter', fallback: 'bierpong', color: '#A4D9EE' },
+  { id: 'octi-detective', label: 'Detektiv', fallback: 'whisky', color: '#DEB082' },
+  { id: 'octi-dj', label: 'DJ', fallback: 'wuerfel', color: '#CBB5FA' },
+  { id: 'octi-viking', label: 'Wikinger', fallback: 'bier', color: '#E4AA6D' },
+  { id: 'octi-king', label: 'König', fallback: 'bierpong', color: '#B9C9F5' },
+  { id: 'octi-gamer', label: 'Gamer', fallback: 'becher', color: '#F2A9D1' },
+  { id: 'octi-skeleton', label: 'Skelett', fallback: 'shot', color: '#DAE0EC' },
+  { id: 'octi-explorer', label: 'Entdecker', fallback: 'cocktail', color: '#B4D8A5' },
+  { id: 'octi-disco', label: 'Disco', fallback: 'becher', color: '#F5B6E3' },
+  { id: 'octi-dragon', label: 'Drache', fallback: 'cocktail', color: '#A8E0BD' },
+]
+
+const legacyToOcti: Record<string, string> = {
+  bier: 'octi-cowboy', shot: 'octi-classic', becher: 'octi-gamer',
+  cocktail: 'octi-surfer', whisky: 'octi-detective', wein: 'octi-pirate',
+  champagner: 'octi-monkey', wuerfel: 'octi-wizard', bierpong: 'octi-astronaut',
+}
 
 type AvatarDefinition = {
   id: string
@@ -30,10 +69,29 @@ function moduleForFile(fileName: string) {
   return Object.entries(avatarModules).find(([path]) => path.endsWith(`/${fileName}`))?.[1] ?? ''
 }
 
-export const avatarOptions: AvatarOption[] = avatarDefinitions.map(({ fileName, ...definition }) => ({
+const legacyAvatarOptions: AvatarOption[] = avatarDefinitions.map(({ fileName, ...definition }) => ({
   ...definition,
   src: moduleForFile(fileName),
 })).filter((avatar) => avatar.src)
+
+const octiAvatarOptions: AvatarOption[] = octiSkins.map(({ id, label, color }) => ({
+  id, label, color, src: octiModules[`./assets/aurora/octi-skins/${id}.webp`],
+})).filter((avatar) => avatar.src)
+
+// All IDs are valid for persistence and online snapshots. The picker only
+// offers the collection for the active design.
+export const avatarOptions: AvatarOption[] = [...legacyAvatarOptions, ...octiAvatarOptions]
+
+export function visibleAvatarOptions() {
+  return isAuroraTheme() ? octiAvatarOptions : legacyAvatarOptions
+}
+
+export function visibleAvatarId(id: string | null | undefined) {
+  if (!id) return id
+  return isAuroraTheme()
+    ? legacyToOcti[id] ?? id
+    : octiSkins.find((skin) => skin.id === id)?.fallback ?? id
+}
 
 export function avatarOption(avatarId: string | null | undefined) {
   return avatarOptions.find((avatar) => avatar.id === avatarId)
@@ -54,9 +112,16 @@ export function defaultProfileIconMarkup() {
   </svg>`
 }
 
+// Keep stored and transmitted URLs canonical; resolve the other art at render time.
+export function avatarDisplaySource(source: string) {
+  const avatar = avatarOptions.find((option) => option.src === source)
+  if (!avatar) return source
+  return avatarOption(visibleAvatarId(avatar.id))?.src ?? source
+}
+
 export function avatarVisualMarkup(avatarId: string | null | undefined, alt = '') {
   const avatar = avatarOption(avatarId)
   return avatar
-    ? `<img src="${avatar.src}" alt="${alt}">`
+    ? `<img src="${avatarDisplaySource(avatar.src)}" alt="${alt}">`
     : defaultProfileIconMarkup()
 }

@@ -1,4 +1,4 @@
-export type AppTheme = 'light' | 'neon' | 'neon-new' | 'green'
+export type AppTheme = 'light' | 'neon' | 'neon-new' | 'green' | 'aurora'
 
 export const WEB_APP_THEME_KEY = 'blobba.theme.webapp.v1'
 
@@ -14,7 +14,7 @@ export function loadInitialTheme(standalone: boolean): AppTheme {
     // Keep the retired themes' implementation available, but reopen users on
     // the selectable dark theme so no hidden theme remains active by default.
     if (saved === 'light' || saved === 'neon-new') return 'neon'
-    return saved === 'neon' || saved === 'green' ? saved : 'green'
+    return saved === 'neon' || saved === 'green' || saved === 'aurora' ? saved : 'green'
   } catch {
     return 'green'
   }

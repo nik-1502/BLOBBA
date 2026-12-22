@@ -4,7 +4,7 @@ import { appLanguage, setAppLanguage, startLocalization } from './localization.t
 import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
 import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState, type KlatschenPlayer } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
-import { avatarColor, avatarOptions, avatarSource, avatarVisualMarkup } from './profiles.ts'
+import { avatarColor, avatarOptions, avatarSource, avatarVisualMarkup, visibleAvatarId, visibleAvatarOptions } from './profiles.ts'
 import { getSoundSettings, playActionSound, playSound, setSoundEffectsEnabled, setSoundEffectsVolume } from './audio/audioManager.ts'
 import {
   createOnlineGroup,
@@ -34,6 +34,8 @@ import './blobben-header-alignment.css'
 import './green-busfahrer-selection.css'
 import './green-player-selection-avatar.css'
 import './player-reorder.css'
+import './aurora-theme.css'
+import { installAuroraFeedback } from './auroraFeedback.ts'
 import { bindPlayerReordering } from './player-reorder.ts'
 import busfahrerGameImage from './assets/spielbild icons/blobb-fahrer-cover-clean.png'
 import busfahrerGameImageNeon from './assets/spielbild icons/blobb-fahrer-cover-neon-chroma-v4.png'
@@ -52,6 +54,12 @@ import blobbenHeadingImage from './assets/blobben bild/Glossy 3D-Bubble-Schriftz
 import busfahrerHomeImagePortrait from './assets/home-mobile/BLOBB-FAHRER_576w.webp'
 import blobbenHomeImagePortrait from './assets/home-mobile/BLOBBEN_576w.webp'
 import heroLogoGreenPortrait from './assets/home-mobile/BLOBBA_Schriftzug_832w.webp'
+import auroraOcti from './assets/aurora/octi.webp'
+import auroraBus from './assets/aurora/busfahrer.webp'
+import auroraBusSmall from './assets/aurora/busfahrer-mobile.webp'
+import auroraBlobben from './assets/aurora/blobben.webp'
+import auroraBlobbenSmall from './assets/aurora/blobben-mobile.webp'
+
 
 const HOME_ART_PORTRAIT_MEDIA = '(max-width: 430px) and (orientation: portrait)'
 
@@ -66,6 +74,7 @@ function homeTileImage(src: string, portraitSrc?: string) {
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 startLocalization()
+installAuroraFeedback()
 
 document.addEventListener('contextmenu', (event) => {
   const target = event.target instanceof Element ? event.target : null
@@ -85,11 +94,11 @@ document.addEventListener('click', (event) => {
   event.stopImmediatePropagation()
   const isExit = navButton.dataset.action === 'back' || navButton.dataset.klatschenAction === 'exit'
   const targetHash = isExit ? '' : activeGame === 'busfahrer' ? `${activeGame}-${setupMode}` : `${activeGame}-menu`
-  if (appTheme === 'green' && game.id === 'klatschen-game' && isExit && navButton.dataset.action === 'back') {
+  if ((appTheme === 'green' || appTheme === 'aurora') && game.id === 'klatschen-game' && isExit && navButton.dataset.action === 'back') {
     showBlobbenExitMenu(navButton)
     return
   }
-  if (appTheme === 'green') {
+  if (appTheme === 'green' || appTheme === 'aurora') {
     showGameLeaveConfirmation(navButton, isExit, targetHash)
     return
   }
@@ -207,7 +216,7 @@ function showBlobbenSettingsMenu() {
       const locked = current.phase === 'card' || current.detectiveReviewPending || current.usedCardsReviewPending
       const setupPlayers: SetupPlayer[] = draftPlayers.map((player) => ({ id: player.id, profileId: player.id, name: player.name, avatarId: avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null, avatar: player.avatar, avatarColor: player.avatarColor }))
       const editingPlayer = setupPlayers.find((player) => player.id === editingAvatarId)
-      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten"><img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN"><div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined, reorderLockedId: currentId, sortable: appTheme === 'green' })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
+      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten">${appTheme === 'aurora' ? '<h2 class="aurora-editor-wordmark">BLOBBEN</h2>' : `<img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN">`}<div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined, reorderLockedId: currentId, sortable: appTheme === 'green' || appTheme === 'aurora' })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
     }
     backdrop.innerHTML = view === 'players' && !isOnline ? content : `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
     const playerEditor = backdrop.querySelector<HTMLElement>('.blobben-player-editor')
@@ -535,7 +544,7 @@ const playerNameBeforeEditing = new Map<string, string>()
 let appTheme = loadInitialTheme(isStandaloneApp())
 
 function isDarkAppTheme(theme: AppTheme = appTheme) {
-  return theme === 'neon' || theme === 'neon-new' || theme === 'green'
+  return theme === 'neon' || theme === 'neon-new' || theme === 'green' || theme === 'aurora'
 }
 
 function usesNewDarkStyle(theme: AppTheme = appTheme) {
@@ -548,7 +557,7 @@ function applyAppTheme(theme: AppTheme) {
   document.documentElement.dataset.themeVariant = usesNewDarkStyle(theme) ? 'neon-new' : theme
   document.documentElement.dataset.themeChoice = theme
   const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (themeColor) themeColor.content = isDarkAppTheme(theme) ? '#120012' : '#f75b04'
+  if (themeColor) themeColor.content = theme === 'aurora' ? '#101d2d' : isDarkAppTheme(theme) ? '#120012' : '#f75b04'
   saveWebAppTheme(theme, isStandaloneApp())
 }
 
@@ -570,6 +579,7 @@ window.addEventListener('resize', updateIPadStandaloneMode)
 try { window.screen.orientation?.unlock?.() } catch { /* Unsupported on some browsers. */ }
 
 function alignHomeHeaderButtons() {
+  if (appTheme === 'aurora') return // Aurora positions the buttons with responsive CSS.
   const logo = app.querySelector<HTMLImageElement>('.home-page .hero-logo')
   const buttons = app.querySelectorAll<HTMLButtonElement>('.home-page .home-profile-button')
   const search = app.querySelector<HTMLElement>('.home-page .game-search')
@@ -900,7 +910,7 @@ let appTouchLastY = 0
 const pageScrollResizeObserver = new ResizeObserver(() => schedulePageScrollModeUpdate())
 
 function getPageScrollContainer() {
-  if (appTheme === 'green' && window.matchMedia('(orientation: landscape)').matches) {
+  if ((appTheme === 'green' || appTheme === 'aurora') && window.matchMedia('(orientation: landscape)').matches) {
     const profilePage = app.querySelector<HTMLElement>('.primary-profile-page')
     if (profilePage) return profilePage
   }
@@ -914,7 +924,7 @@ function updatePageScrollMode() {
   pageScrollModeFrame = 0
   if (playerPinchController.active) return
   const container = getPageScrollContainer()
-  const greenLandscapeProfile = appTheme === 'green' && window.matchMedia('(orientation: landscape)').matches
+  const greenLandscapeProfile = (appTheme === 'green' || appTheme === 'aurora') && window.matchMedia('(orientation: landscape)').matches
   if (container?.closest('.primary-profile-page:not(.settings-page)') && !greenLandscapeProfile) {
     container.classList.remove('is-app-scrollable', 'is-app-scroll-locked')
     if (container.scrollTop !== 0) container.scrollTop = 0
@@ -1141,11 +1151,12 @@ function setupPlayerFromProfile(profile: StoredProfile): SetupPlayer {
 }
 
 function createLocalPlayer(index: number): SetupPlayer {
-  const usedAvatarIds = new Set(players.map((player) => player.avatarId).filter((avatarId): avatarId is string => Boolean(avatarId)))
-  const availableAvatars = avatarOptions.filter((avatar) => !usedAvatarIds.has(avatar.id))
+  const usedAvatarIds = new Set(players.map((player) => visibleAvatarId(player.avatarId)).filter((avatarId): avatarId is string => Boolean(avatarId)))
+  const collection = visibleAvatarOptions()
+  const availableAvatars = collection.filter((avatar) => !usedAvatarIds.has(avatar.id))
   const avatarId = availableAvatars.length
     ? availableAvatars[Math.floor(Math.random() * availableAvatars.length)]!.id
-    : avatarOptions[Math.floor(Math.random() * avatarOptions.length)]?.id ?? DEFAULT_AVATAR_ID
+    : collection[Math.floor(Math.random() * collection.length)]?.id ?? DEFAULT_AVATAR_ID
   return {
     id: createId(),
     profileId: `local-${createId()}`,
@@ -1593,7 +1604,9 @@ function renderHome() {
       ${usesNewDarkStyle() ? `<svg class="home-header-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.5"></circle><path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5c0 .8-.6 1.5-1.5 1.5h-13C4.6 21.5 4 20.8 4 20Z"></path></svg>` : `<svg class="home-header-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0c-2.2 1.25-12.8 1.25-15 0Z"></path></svg>`}
     </button>
     <header class="hero-header">
-      ${usesNewDarkStyle()
+      ${appTheme === 'aurora'
+        ? `<div class="aurora-brand"><img class="aurora-mascot" src="${auroraOcti}" alt=""><div class="aurora-brand-type"><span class="aurora-brand-name">BLOBBA</span><span class="aurora-edition">GOOD VIBES</span></div></div>`
+        : usesNewDarkStyle()
         ? `<picture class="hero-logo-picture hero-logo-picture-new">
             ${appTheme === 'green' ? homePortraitSource(heroLogoGreenPortrait) : ''}
             <img class="hero-logo" src="${appTheme === 'green' ? heroLogoGreenTest : heroLogoNeonNew}" alt="BLOBBA">
@@ -1634,10 +1647,11 @@ function renderHome() {
             <i class="premium-game-frame-channel"></i>
             <i class="premium-game-frame-details"></i>
           </span>
-          ${appTheme === 'green'
+          ${appTheme === 'aurora' ? homeTileImage(auroraBus, auroraBusSmall)
+            : appTheme === 'green'
             ? homeTileImage(busfahrerHomeImageGreen, busfahrerHomeImagePortrait)
             : homeTileImage(usesNewDarkStyle() ? busfahrerGameImageNeonNew : appTheme === 'neon' ? busfahrerGameImageNeon : busfahrerGameImage)}
-          <span class="busfahrer-button-label">BLOBB-FAHRER</span>
+          <span class="busfahrer-button-label">BLOBB-FAHRER</span>${appTheme === 'aurora' ? '<span class="aurora-game-tag">Karten · Pyramide · Bus</span><span class="aurora-play-mark" aria-hidden="true">▶</span>' : ''}
         </button>
         ${favoriteHeartMarkup('blobfahrer')}
       </div>
@@ -1648,10 +1662,11 @@ function renderHome() {
             <i class="premium-game-frame-channel"></i>
             <i class="premium-game-frame-details"></i>
           </span>
-          ${appTheme === 'green'
+          ${appTheme === 'aurora' ? homeTileImage(auroraBlobben, auroraBlobbenSmall)
+            : appTheme === 'green'
             ? homeTileImage(blobbenHomeImageGreen, blobbenHomeImagePortrait)
             : homeTileImage(usesNewDarkStyle() ? blobbenGameImageNeonNew : appTheme === 'neon' ? blobbenGameImageNeon : blobbenGameImage)}
-          <span class="busfahrer-button-label">BLOBBEN</span>
+          <span class="busfahrer-button-label">BLOBBEN</span>${appTheme === 'aurora' ? '<span class="aurora-game-tag">Kartenkreis · Aktionen</span><span class="aurora-play-mark" aria-hidden="true">▶</span>' : ''}
         </button>
         ${favoriteHeartMarkup('blobben')}
       </div>
@@ -1659,7 +1674,7 @@ function renderHome() {
       </section>
     </div>
   </main>`
-  const homeLogo = app.querySelector<HTMLImageElement>('.hero-logo')!
+  const homeLogo = app.querySelector<HTMLImageElement>('.hero-logo, .aurora-mascot')!
   homeLogo.addEventListener('load', alignHomeHeaderButtons, { once: true })
   requestAnimationFrame(alignHomeHeaderButtons)
   app.querySelector<HTMLButtonElement>('.home-user-button')!.addEventListener('click', () => { playSound('ui-click'); void navigateWithHorizontalSlide('profile', 'forward') })
@@ -1716,6 +1731,7 @@ function renderSettingsPlaceholder() {
       <legend>Design</legend>
       <label class="theme-settings-option"><input type="radio" name="app-theme" value="neon" ${appTheme === 'neon' ? 'checked' : ''}><span>Dunkelmodus</span></label>
       <label class="theme-settings-option"><input type="radio" name="app-theme" value="green" ${appTheme === 'green' ? 'checked' : ''}><span>Grüner Modus</span></label>
+      <label class="theme-settings-option aurora-theme-option"><input type="radio" name="app-theme" value="aurora" ${appTheme === 'aurora' ? 'checked' : ''}><span>Aurora</span></label>
     </fieldset>
     <div class="settings-divider" aria-hidden="true"></div>
     <section class="settings-audio-section" aria-labelledby="settings-audio-title">
@@ -1723,7 +1739,7 @@ function renderSettingsPlaceholder() {
       <div class="settings-control-row"><strong>Soundeffekte</strong><label class="sound-toggle"><input type="checkbox" data-sound-enabled ${sound.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
       <label class="sound-volume-setting">
         <span class="settings-control-row"><span>Lautstärke</span><output data-sound-volume-output>${Math.round(sound.volume * 100)} %</output></span>
-        <input type="range" min="0" max="100" step="1" value="${Math.round(sound.volume * 100)}" data-sound-volume ${sound.enabled ? '' : 'disabled'}>
+        <input type="range" min="0" max="100" step="1" value="${Math.round(sound.volume * 100)}" style="--aurora-volume:${Math.round(sound.volume * 100)}%" data-sound-volume ${sound.enabled ? '' : 'disabled'}>
       </label>
     </section>
   </div></div>`, '', 'Einstellungen', 'BLOBBA', 'profile-page primary-profile-page shared-main-layout settings-page', false)
@@ -1746,6 +1762,7 @@ function renderSettingsPlaceholder() {
   })
   volume.addEventListener('input', () => {
     const value = Number(volume.value)
+    volume.style.setProperty('--aurora-volume', `${value}%`)
     setSoundEffectsVolume(value / 100)
     output.value = `${value} %`
   })
@@ -2028,7 +2045,7 @@ function bindSetupUtilityActions() {
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-card-count-delta]').forEach((button) => button.addEventListener('click', () => {
     const title = button.dataset.cardCountTitle!
-    if (appTheme !== 'green') {
+    if (appTheme !== 'green' && appTheme !== 'aurora') {
       cardRulesDraft[title] = Math.max(0, Math.min(12, (cardRulesDraft[title] ?? 0) + Number(button.dataset.cardCountDelta)))
       renderModeMenu()
       return
@@ -2210,7 +2227,7 @@ function renderModeSwitch() {
 function renderOfflineSetupContent() {
   return `<section class="offline-panel" aria-label="Offline-Spieler">
     <h2>Spieler</h2>
-    ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' })}
+    ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' || appTheme === 'aurora' })}
     <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
     <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
   </section>${renderPlayerAvatarEditor()}`
@@ -2264,9 +2281,9 @@ function renderPlayerAvatarEditorMarkup(player: SetupPlayer) {
   return `<div class="setup-modal-backdrop player-avatar-modal" role="dialog" aria-modal="true" aria-labelledby="player-avatar-title">
     <div class="setup-modal player-avatar-dialog">
       <h2 id="player-avatar-title">Profilbild für ${escapeHtml(player.name)}</h2>
-      <div class="avatar-choice-grid">${avatarOptions.map((avatar) => {
-        const selected = player.avatarId === avatar.id
-        return `<button class="avatar-choice ${selected ? 'is-selected' : ''}" type="button" data-player-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${selected}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span></button>`
+      <div class="avatar-choice-grid">${visibleAvatarOptions().map((avatar) => {
+        const selected = visibleAvatarId(player.avatarId) === avatar.id
+        return `<button class="avatar-choice ${selected ? 'is-selected' : ''}" type="button" data-player-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${selected}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span>${appTheme === 'aurora' ? `<span class="aurora-skin-label">${avatar.label}</span>` : ''}</button>`
       }).join('')}</div>
       <button class="game-button" type="button" data-close-player-avatar>Schließen</button>
     </div>
@@ -3317,8 +3334,8 @@ function renderProfileEditor() {
     <div class="profile-preview" data-profile-preview style="--avatar-ring:${avatarColor(selectedAvatarId)}">${avatarVisualMarkup(selectedAvatarId)}</div>
     <label class="profile-name-label" for="profile-name">Spielername</label>
     <input class="profile-name-input" id="profile-name" name="profile-name" value="${escapeHtml(draftProfile.name)}" maxlength="24" autocomplete="nickname" placeholder="Spielername eingeben">
-    <fieldset class="avatar-fieldset"><legend>Profilbild</legend><div class="avatar-choice-grid">
-      ${avatarOptions.map((avatar) => `<button class="avatar-choice ${selectedAvatarId === avatar.id ? 'is-selected' : ''}" type="button" data-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${selectedAvatarId === avatar.id}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span></button>`).join('')}
+    <fieldset class="avatar-fieldset"><legend>${appTheme === 'aurora' ? 'Octi-Sammlung · 20 Skins' : 'Profilbild'}</legend><div class="avatar-choice-grid">
+      ${visibleAvatarOptions().map((avatar) => `<button class="avatar-choice ${visibleAvatarId(selectedAvatarId) === avatar.id ? 'is-selected' : ''}" type="button" data-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${visibleAvatarId(selectedAvatarId) === avatar.id}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span>${appTheme === 'aurora' ? `<span class="aurora-skin-label">${avatar.label}</span>` : ''}</button>`).join('')}
     </div></fieldset>
     <button class="game-button primary profile-save-button" type="submit">Speichern</button>
   </form>${isPrimary ? '</div>' : ''}${renderAuthModal()}`, backTarget, isPrimary ? 'Benutzerprofil' : 'Profil', 'BLOBBA', `profile-page${isPrimary ? ' primary-profile-page shared-main-layout' : ''}`, false)
@@ -3326,7 +3343,7 @@ function renderProfileEditor() {
   const preview = app.querySelector<HTMLElement>('[data-profile-preview]')!
   const input = app.querySelector<HTMLInputElement>('#profile-name')!
   const primaryPanel = app.querySelector<HTMLElement>('.primary-profile-editor-panel')
-  if (primaryPanel) {
+  if (primaryPanel && appTheme !== 'aurora') {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (primaryPanel.isConnected && preview.isConnected && input.isConnected) {
         balancePrimaryProfilePreview(primaryPanel, preview, input)
@@ -3356,7 +3373,7 @@ function renderProfileEditor() {
   app.querySelectorAll<HTMLButtonElement>('[data-avatar-id]').forEach((button) => button.addEventListener('click', () => {
     selectedAvatarId = button.dataset.avatarId || DEFAULT_AVATAR_ID
     app.querySelectorAll<HTMLButtonElement>('[data-avatar-id]').forEach((choice) => {
-      const selected = (choice.dataset.avatarId || null) === selectedAvatarId
+      const selected = (choice.dataset.avatarId || null) === visibleAvatarId(selectedAvatarId)
       choice.classList.toggle('is-selected', selected)
       choice.setAttribute('aria-pressed', String(selected))
     })

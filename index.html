@@ -12,12 +12,12 @@
       try {
         const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
         const saved = standalone ? localStorage.getItem('blobba.theme.webapp.v1') : null
-        if (saved === 'light' || saved === 'neon' || saved === 'neon-new' || saved === 'green') theme = saved
+        if (saved === 'light' || saved === 'neon' || saved === 'neon-new' || saved === 'green' || saved === 'aurora') theme = saved
       } catch { /* Keep the green default when storage is unavailable. */ }
       document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'neon'
       document.documentElement.dataset.themeVariant = theme === 'green' ? 'neon-new' : theme
       document.documentElement.dataset.themeChoice = theme
-      document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f75b04' : '#120012'
+      document.querySelector('meta[name="theme-color"]').content = theme === 'aurora' ? '#101d2d' : theme === 'light' ? '#f75b04' : '#120012'
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

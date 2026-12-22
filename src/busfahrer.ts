@@ -1,5 +1,6 @@
 import './busfahrer.css'
-import { defaultProfileIconMarkup } from './profiles.ts'
+import { avatarDisplaySource, defaultProfileIconMarkup } from './profiles.ts'
+import { auroraSuitMarkup, isAuroraTheme } from './auroraArt.ts'
 import { playActionSound, playSound } from './audio/audioManager.ts'
 
 type CardColor = 'red' | 'blue'
@@ -140,7 +141,7 @@ function playerNameInText(text: string) {
 }
 
 function cardMarkup(card: Card, revealed = true, extraClass = '') {
-  const face = `<span class="card-value">${card.label}</span><span class="card-symbol">${card.symbol}</span>`
+  const face = `<span class="card-value">${card.label}</span><span class="card-symbol">${isAuroraTheme() ? auroraSuitMarkup(card.suit) : card.symbol}</span>`
   return `<div class="playing-card ${revealed ? 'is-revealed' : ''} ${extraClass}" aria-label="${revealed ? `${card.label} ${card.suitLabel}` : 'Verdeckte Karte'}">
     <div class="card-inner"><div class="card-back"><span><span class="card-back-mirror">B</span><span>B</span></span></div><div class="card-front card-${card.color}">
       <span class="card-center">${face}</span>
@@ -238,7 +239,7 @@ function handMarkup() {
 
 function renderPlayerIntro() {
   const player = currentPlayer()
-  const avatar = player.avatar ? `<img src="${player.avatar}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
   const playerImage = `<span class="player-turn-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
   return `<div class="player-turn-wrap"><section class="player-turn-screen">${playerImage}<h2><strong class="turn-player-name player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></h2>
     <p class="player-turn-prompt">Du bist dran</p>
@@ -246,7 +247,7 @@ function renderPlayerIntro() {
 }
 
 function playerTargetAvatarMarkup(player: GamePlayer) {
-  const avatar = player.avatar ? `<img src="${player.avatar}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
   return `<span class="pyramid-target-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
 }
 
