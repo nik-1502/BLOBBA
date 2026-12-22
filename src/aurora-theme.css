@@ -916,8 +916,7 @@ html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klats
   border-color:var(--slot-glow,#a8dae3);border-width:1.5px;
   background:radial-gradient(ellipse at 50% 30%,#3b5866,#162938) !important;
 }
-html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-effect-slot:is(.effect-nose,.effect-thumb,.effect-double) {--slot-glow:#ecb3ca;}
-html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-effect-slot.effect-reverse {--slot-glow:#cfb7f4;}
+html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-effect-slot:is(.effect-nose,.effect-thumb,.effect-double,.effect-reverse) {--slot-glow:#ed9cc2;}
 html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-effect-slot.effect-partner {--slot-glow:#a6e5c4;}
 html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-effect-slot.effect-question-master {--slot-glow:#f5d894;}
 html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-held-cards .klatschen-held-count {
@@ -959,4 +958,37 @@ html[data-theme-choice='aurora'] .aurora-edition {
 }
 @media (orientation:landscape) {
   html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-card {left:75%;}
+}
+
+/* The visual page owns its Aurora background in both Safari's browser and
+   installed app modes. Do not rely on a separate fixed layer underneath an
+   opaque #app; fixed gradients can also disappear in iOS scroll containers. */
+html[data-theme-choice='aurora'][data-theme='neon'],
+html[data-theme-choice='aurora'][data-theme='neon'] body,
+html[data-theme-choice='aurora'][data-theme='neon'] #app {
+  background:var(--app-background);
+  background-attachment:scroll;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #app > :is(.home-page,.busfahrer-page.profile-page),
+html[data-theme-choice='aurora'][data-theme='neon'].is-standalone #app > :is(.home-page,.busfahrer-page.profile-page) {
+  background:var(--app-background);
+  background-attachment:scroll;
+  background-position:center;
+  background-size:cover;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #app > :is(.home-page,.busfahrer-page.profile-page)::before {
+  background:repeating-linear-gradient(128deg,#d9ffff0a 0 1px,transparent 1px 27px);
+  opacity:.42;
+  mask-image:radial-gradient(ellipse at 55% 0%,#000,transparent 77%);
+  -webkit-mask-image:radial-gradient(ellipse at 55% 0%,#000,transparent 77%);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #app > :is(.home-page,.busfahrer-page.profile-page)::after {
+  background:radial-gradient(ellipse at 50% 5%,transparent 20%,#0713217d 100%);
+  opacity:.7;
+}
+/* Empty sockets remain visibly inactive, but preserve a quiet pink tint in
+   this family instead of making them look like unrelated grey symbols. */
+html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-effect-slot:is(.effect-nose,.effect-thumb,.effect-double,.effect-reverse) .klatschen-effect-placeholder .aurora-card-icon {
+  filter:grayscale(.4) saturate(.8) brightness(.78);
+  opacity:.86;
 }
