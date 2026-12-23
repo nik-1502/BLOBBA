@@ -78,9 +78,48 @@ function primary(scope: HTMLElement, list: HTMLElement[]): HTMLElement | undefin
   return list.find(el => el.matches('[data-leave-cancel],[data-blobben-cancel],[data-resume-no]')) ?? list[0]
 }
 
+/** The browser owns its toolbar. Request fullscreen only from a real remote
+ * gesture, and never capture that gesture or re-enter after a manual exit. */
+function installTvFullscreen() {
+  const root = document.documentElement as HTMLElement & {webkitRequestFullscreen?: () => void | Promise<void>; webkitRequestFullScreen?: () => void | Promise<void>}
+  const doc = document as Document & {webkitFullscreenElement?: Element; webkitCurrentFullScreenElement?: Element}
+  const request = root.requestFullscreen ?? root.webkitRequestFullscreen ?? root.webkitRequestFullScreen
+  if (typeof request !== 'function') return
+  const tried = new Set<string>()
+  let requesting = false
+  let entered = false
+  const fullscreen = () => Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || doc.webkitCurrentFullScreenElement)
+  const onChange = () => { if (fullscreen()) entered = true }
+  doc.addEventListener('fullscreenchange', onChange)
+  doc.addEventListener('webkitfullscreenchange', onChange)
+  const attempt = (kind: string) => {
+    if (fullscreen()) { entered = true; return }
+    if (entered || requesting || tried.has(kind)) return
+    tried.add(kind)
+    requesting = true
+    try {
+      void Promise.resolve(request.call(root)).then(() => { if (fullscreen()) entered = true }, () => {}).finally(() => { requesting = false })
+    } catch { requesting = false }
+  }
+  window.addEventListener('keydown', event => {
+    const key = event.key && event.key !== 'Unidentified' ? event.key : keyNames[event.keyCode]
+    if (event.isTrusted && !event.repeat && key && (directions.includes(key as Direction) || key === 'Enter')) {
+      // Text entry and the native voice keyboard must remain undisturbed.
+      if (!(document.activeElement instanceof HTMLElement && document.activeElement.matches(editingSelector))) attempt('remote')
+    }
+  }, true)
+  window.addEventListener('click', event => { if (event.isTrusted && !(event.target instanceof Element && event.target.closest(editingSelector))) attempt('pointer') }, true)
+  if (navigator.userActivation?.isActive) attempt('launch')
+}
+
 export function installTvNavigation(app: HTMLElement) {
   if (!isTvBrowser()) return
   document.documentElement.dataset.tv = 'true'
+  installTvFullscreen()
+  // Ask the browser for page focus and establish a focusable root immediately.
+  // Some TVs reserve the browser's own chrome until a physical interaction.
+  app.tabIndex = -1
+  try { window.focus(); app.focus({preventScroll:true}) } catch { /* browser controls native focus */ }
   let selected: HTMLElement | null = null
   let marker: HTMLElement | null = null
   let previousIdentity = '', previousRoute = '', previousScope: HTMLElement | null = null
@@ -138,6 +177,8 @@ export function installTvNavigation(app: HTMLElement) {
   const observer = new MutationObserver(schedule)
   observer.observe(app, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','aria-disabled','hidden','aria-hidden','class']})
   window.addEventListener('hashchange', schedule)
+  window.addEventListener('focus', schedule)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule() })
   app.addEventListener('transitionend', schedule)
   app.addEventListener('animationend', schedule)
   document.addEventListener('keyboardStateChange', event => {
@@ -215,7 +256,12 @@ export function installTvNavigation(app: HTMLElement) {
     if (index >= 0) select(others[index]!)
   }, true)
   schedule()
-  window.addEventListener('pageshow', schedule)
+  window.addEventListener('pageshow', () => {
+    if (!editing && !app.contains(document.activeElement)) {
+      try { window.focus(); app.focus({preventScroll:true}) } catch { /* native focus remains browser-owned */ }
+    }
+    schedule()
+  })
   window.setTimeout(schedule, 250)
   window.setTimeout(schedule, 800)
 }
