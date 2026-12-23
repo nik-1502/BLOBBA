@@ -5,10 +5,9 @@ import { eligiblePartnerIndexes, nonEmptyDeck, unusedOrAll } from './gameplayGua
 import { avatarDisplaySource, defaultProfileIconMarkup } from '../../profiles.ts'
 import { auroraCardIconMarkup, auroraIconBySymbol, isAuroraTheme } from '../../auroraArt.ts'
 import { reconcileAuroraBoard } from './auroraBoard.ts'
-import { getSoundSettings, playSound } from '../../audio/audioManager.ts'
+import { playSound, stopSound } from '../../audio/audioManager.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups, klatschenCardMap, type KlatschenCard } from './klatschenCards.ts'
 import { greenDetectiveTasks, greenMindReadingQuestions, type LocalizedGamePrompt } from './greenSpecialCardContent.ts'
-import blobbenCardDealUrl from '../../assets/audio/blobben-card-deal.mp3'
 import thumbEffectIconUrl from '../../assets/smileys/processed/thumb.png'
 import noseEffectIconUrl from '../../assets/smileys/processed/nose.png'
 import doubleEffectIconUrl from '../../assets/smileys/processed/double.png'
@@ -81,9 +80,6 @@ type PartnerGroupIdentity = { id: string; creationIndex: number }
 const partnerGroupIdentityByPlayer = new Map<string, PartnerGroupIdentity>()
 let nextPartnerGroupIndex = 0
 const partnerGroupColorCount = 9
-const dealAudio = new Audio(blobbenCardDealUrl)
-dealAudio.preload = 'auto'
-dealAudio.setAttribute('playsinline', '')
 const DEAL_SOUND_AUDIBLE_DURATION = .508
 const DEAL_CARD_DURATION = .11
 const USED_CARD_REVIEW_KEY = 'blobba-blobben-used-card-review'
@@ -723,20 +719,10 @@ function startDealVisual(duration: number) {
 }
 
 function playDealSequence() {
-  const startVisual = () => startDealVisual(dealAudio.duration)
-  const sound = getSoundSettings()
-  if (!sound.enabled) {
-    startVisual()
-    return
-  }
-  dealAudio.pause()
-  dealAudio.currentTime = 0
-  dealAudio.muted = false
-  dealAudio.volume = sound.volume
-  void dealAudio.play().then(startVisual).catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Blobben-Austeilsound konnte nicht abgespielt werden.', error)
-    startVisual()
-  })
+  // Start the synchronized animation even if the device blocks audio.
+  // Studio's deal cue is rendered to exactly DEAL_SOUND_AUDIBLE_DURATION.
+  playSound('blobben-card-deal')
+  startDealVisual(DEAL_SOUND_AUDIBLE_DURATION)
 }
 
 function handleClick(event: Event) {
@@ -1116,8 +1102,7 @@ export function restartKlatschenGame() {
   if (!root || !state.players.length) return
   window.clearTimeout(revealTimer)
   window.clearTimeout(dealTimer)
-  dealAudio.pause()
-  dealAudio.currentTime = 0
+  stopSound('blobben-card-deal')
   const players = state.players.map(({ id, name, avatar, avatarColor }) => ({ id, name, avatar, avatarColor }))
   partnerGroupIdentityByPlayer.clear()
   nextPartnerGroupIndex = 0
@@ -1211,5 +1196,5 @@ export function mountKlatschen(target: HTMLElement, players: KlatschenPlayerSetu
     if (gameOptions.deferInitialDealUntilTransition) document.addEventListener('blobba:page-transition-complete', handleTransitionComplete, { once: true })
     else playDealSequence()
   }
-  return () => { window.clearTimeout(revealTimer); window.clearTimeout(dealTimer); window.cancelAnimationFrame(layoutFrame ?? 0); document.removeEventListener('blobba:page-transition-complete', handleTransitionComplete); dealAudio.pause(); dealAudio.currentTime = 0; dealAnimationActive = false; root?.removeEventListener('click', handleClick); window.removeEventListener('resize', updateMiddleLayout); root = null; options = {}; auroraPreloadedAvatars.clear(); auroraRevealUntil = 0 }
+  return () => { window.clearTimeout(revealTimer); window.clearTimeout(dealTimer); window.cancelAnimationFrame(layoutFrame ?? 0); document.removeEventListener('blobba:page-transition-complete', handleTransitionComplete); stopSound('blobben-card-deal'); dealAnimationActive = false; root?.removeEventListener('click', handleClick); window.removeEventListener('resize', updateMiddleLayout); root = null; options = {}; auroraPreloadedAvatars.clear(); auroraRevealUntil = 0 }
 }

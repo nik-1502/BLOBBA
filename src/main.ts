@@ -4247,6 +4247,15 @@ function renderProfileEditor() {
   app.querySelector<HTMLFormElement>('[data-profile-form]')!.addEventListener('submit', (event) => {
     event.preventDefault()
     const name = input.value.trim()
+    if (isPrimary && /^easter ?egg$/i.test(name)) {
+      // The secret is a navigation shortcut, never a profile mutation.
+      // Reset the unsaved draft before leaving so even browser Back restores
+      // the original name and skin. A normal in-game player can use this name.
+      pendingKeyboardPositionCleanup?.()
+      renderProfileEditor()
+      window.location.assign('https://nik-1502.github.io/CarCatch-beFAST/')
+      return
+    }
     if (isNew && !name) {
       input.setCustomValidity('Bitte gib einen Spielernamen ein.')
       input.reportValidity()

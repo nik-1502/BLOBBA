@@ -1,296 +1,234 @@
-import cardDrawUrl from '../assets/audio/card-draw.mp3'
-import correctSoundUrl from '../assets/audio/richtig-sound.mp3'
-import wrongSoundUrl from '../assets/audio/falsch-sound.mp3'
-import blobbenCardDrawUrl from '../assets/audio/blobben-card-draw.mp3'
+// Studio effects are original rendered samples. The previous sound design
+// remains recoverable from the release documented in assets/audio/studio/README.md.
+const soundFiles = import.meta.glob<string>('../assets/audio/studio/*.mp3', {
+  eager: true, import: 'default', query: '?url',
+})
 
 export type SoundName =
   | 'ui-click' | 'ui-back' | 'ui-confirm' | 'ui-delete'
   | 'game-start' | 'card-draw' | 'blobben-card-draw' | 'pyramid-card-reveal' | 'card-flip' | 'correct' | 'wrong'
   | 'success' | 'player-change' | 'notification' | 'favorite-on'
-  | 'favorite-off' | 'collect-card' | 'remove-card' | 'game-finish'
+  | 'favorite-off' | 'collect-card' | 'remove-card' | 'game-finish' | 'blobben-card-deal'
 
 export type ActionSoundCategory = 'back' | 'continue' | 'select' | 'add-player' | 'remove-player' | 'start-game'
 
 const ENABLED_KEY = 'blobbaSoundEffectsEnabled'
 const VOLUME_KEY = 'blobbaSoundEffectsVolume'
 let context: AudioContext | null = null
-let noiseBuffer: AudioBuffer | null = null
-let unlocked = false
+let master: GainNode | null = null
 let unlockPromise: Promise<boolean> | null = null
 let clickDispatchActive = false
 let soundPlayedForClick = false
 let lastActionSoundAt = 0
-const activeWebAudioSources = new Set<AudioScheduledSourceNode>()
-const cardDrawPool = Array.from({ length: 3 }, () => {
-  const audio = new Audio(cardDrawUrl)
-  audio.preload = 'auto'
-  audio.setAttribute('playsinline', '')
-  return audio
-})
-let cardDrawPoolIndex = 0
-const correctSoundPool = Array.from({ length: 3 }, () => {
-  const audio = new Audio(correctSoundUrl)
-  audio.preload = 'auto'
-  audio.setAttribute('playsinline', '')
-  return audio
-})
-let correctSoundPoolIndex = 0
-const wrongSoundPool = Array.from({ length: 3 }, () => {
-  const audio = new Audio(wrongSoundUrl)
-  audio.preload = 'auto'
-  audio.setAttribute('playsinline', '')
-  return audio
-})
-let wrongSoundPoolIndex = 0
-const blobbenCardDrawPool = Array.from({ length: 3 }, () => {
-  const audio = new Audio(blobbenCardDrawUrl)
-  audio.preload = 'auto'
-  audio.setAttribute('playsinline', '')
-  return audio
-})
-let blobbenCardDrawPoolIndex = 0
-const pyramidCardRevealPool = Array.from({ length: 3 }, () => {
-  const audio = new Audio(blobbenCardDrawUrl)
-  audio.preload = 'auto'
-  audio.setAttribute('playsinline', '')
-  return audio
-})
-let pyramidCardRevealPoolIndex = 0
+const buffers = new Map<string, AudioBuffer>()
+const loading = new Map<string, Promise<AudioBuffer | null>>()
+const pendingCues = new Map<SoundName, symbol>()
+const activeSources = new Map<SoundName, AudioBufferSourceNode>()
+const mediaFallback = new Map<SoundName, HTMLAudioElement>()
+let enabled = readStored(ENABLED_KEY, 'false') === 'true'
+const isAppleMobile = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+let volume = clampVolume(Number(readStored(VOLUME_KEY, '0.65')))
 
-function playCardDraw() {
-  const audio = cardDrawPool[cardDrawPoolIndex]!
-  cardDrawPoolIndex = (cardDrawPoolIndex + 1) % cardDrawPool.length
-  audio.pause()
-  audio.currentTime = 0
-  audio.muted = false
-  audio.volume = Math.min(1, readVolume() * .9)
-  void audio.play().catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Kartenaufnahme konnte nicht abgespielt werden.', error)
-  })
+function readStored(key: string, fallback: string) {
+  try { return localStorage.getItem(key) ?? fallback } catch { return fallback }
 }
 
-function playCorrectSound() {
-  const audio = correctSoundPool[correctSoundPoolIndex]!
-  correctSoundPoolIndex = (correctSoundPoolIndex + 1) % correctSoundPool.length
-  audio.pause()
-  audio.currentTime = 0
-  audio.muted = false
-  audio.volume = Math.min(1, readVolume())
-  void audio.play().catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Richtig-Sound konnte nicht abgespielt werden.', error)
-  })
+function persist(key: string, value: string) {
+  try { localStorage.setItem(key, value) } catch { /* Audio remains usable without storage. */ }
 }
 
-function playWrongSound() {
-  const audio = wrongSoundPool[wrongSoundPoolIndex]!
-  wrongSoundPoolIndex = (wrongSoundPoolIndex + 1) % wrongSoundPool.length
-  audio.pause()
-  audio.currentTime = 0
-  audio.muted = false
-  audio.volume = Math.min(1, readVolume())
-  void audio.play().catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Falsch-Sound konnte nicht abgespielt werden.', error)
-  })
-}
-
-function playBlobbenCardDraw() {
-  activeWebAudioSources.forEach((source) => {
-    try { source.stop() } catch { /* Source has already ended. */ }
-  })
-  activeWebAudioSources.clear()
-  ;[...cardDrawPool, ...correctSoundPool, ...wrongSoundPool].forEach((entry) => {
-    entry.pause()
-    entry.currentTime = 0
-  })
-  blobbenCardDrawPool.forEach((entry) => {
-    entry.pause()
-    entry.currentTime = 0
-  })
-  const audio = blobbenCardDrawPool[blobbenCardDrawPoolIndex]!
-  blobbenCardDrawPoolIndex = (blobbenCardDrawPoolIndex + 1) % blobbenCardDrawPool.length
-  audio.muted = false
-  audio.playbackRate = 1.4
-  audio.preservesPitch = false
-  audio.volume = Math.min(1, readVolume() * .9)
-  void audio.play().catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Blobben-Kartenziehsound konnte nicht abgespielt werden.', error)
-  })
-}
-
-function playPyramidCardReveal() {
-  const audio = pyramidCardRevealPool[pyramidCardRevealPoolIndex]!
-  pyramidCardRevealPoolIndex = (pyramidCardRevealPoolIndex + 1) % pyramidCardRevealPool.length
-  audio.pause()
-  audio.currentTime = 0
-  audio.muted = false
-  audio.playbackRate = 2.2
-  audio.preservesPitch = false
-  audio.volume = Math.min(1, readVolume() * .9)
-  void audio.play().catch((error) => {
-    if (import.meta.env.DEV) console.warn('[Audio] Pyramiden-Aufdecksound konnte nicht abgespielt werden.', error)
-  })
-}
-
-function readEnabled() {
-  // Sound effects are opt-in. In particular, don't claim the device's audio
-  // session on startup so background music can keep playing.
-  return localStorage.getItem(ENABLED_KEY) === 'true'
-}
-
-function readVolume() {
-  const value = Number(localStorage.getItem(VOLUME_KEY) ?? '0.65')
+function clampVolume(value: number) {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.65
 }
 
-function audioContext() {
-  context ??= new AudioContext()
+function soundUrl(name: string) {
+  return soundFiles[`../assets/audio/studio/${name}.mp3`]
+}
+
+function configureEffectsSession() {
+  // AudioSession is not yet available on every browser. Ambient sound is
+  // explicitly a UI/game effect, not music or a lock-screen media player.
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'ambient'
+  } catch { /* Older browsers use their default Web Audio category. */ }
+}
+
+function createContext() {
+  const AudioConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AudioConstructor) return null
+  if (!context) {
+    context = new AudioConstructor()
+    master = context.createGain()
+    master.gain.value = volume
+    master.connect(context.destination)
+  }
   return context
 }
 
-export function getSoundSettings() {
-  return { enabled: readEnabled(), volume: readVolume() }
-}
-
-export function setSoundEffectsEnabled(enabled: boolean) {
-  localStorage.setItem(ENABLED_KEY, String(enabled))
-}
-
-export function setSoundEffectsVolume(volume: number) {
-  localStorage.setItem(VOLUME_KEY, String(Math.min(1, Math.max(0, volume))))
-}
-
-export function unlockAudio() {
-  if (!readEnabled()) return Promise.resolve(false)
-  if (unlocked && context?.state === 'running') return Promise.resolve(true)
-  if (unlockPromise) return unlockPromise
-  unlockPromise = (async () => {
+function cacheSample(ctx: AudioContext, name: string): Promise<AudioBuffer | null> {
+  const cached = buffers.get(name)
+  if (cached) return Promise.resolve(cached)
+  const pending = loading.get(name)
+  if (pending) return pending
+  const url = soundUrl(name)
+  if (!url) return Promise.resolve(null)
+  const request = (async () => {
     try {
-      const ctx = audioContext()
-      // Scheduling a silent source synchronously inside the real touch/click is
-      // required by iOS Safari and standalone PWAs before resume() settles.
-      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
-      const source = ctx.createBufferSource()
-      const gain = ctx.createGain()
-      gain.gain.value = 0
-      source.buffer = buffer
-      source.connect(gain).connect(ctx.destination)
-      source.start()
-      if (ctx.state !== 'running') await ctx.resume()
-      unlocked = ctx.state === 'running'
-      return unlocked
-    } catch (error) {
-      if (import.meta.env.DEV) console.warn('[Audio] AudioContext konnte nicht entsperrt werden.', error)
-      return false
-    } finally {
-      unlockPromise = null
-    }
+      const response = await fetch(url)
+      if (!response.ok) return null
+      const sample = await ctx.decodeAudioData(await response.arrayBuffer())
+      buffers.set(name, sample)
+      return sample
+    } catch { return null }
+    finally { loading.delete(name) }
   })()
-  return unlockPromise
+  loading.set(name, request)
+  return request
 }
 
-function tone(ctx: AudioContext, frequency: number, duration: number, gainValue: number, delay = 0, endFrequency = frequency, type: OscillatorType = 'sine') {
-  const start = ctx.currentTime + delay
-  const oscillator = ctx.createOscillator()
-  const gain = ctx.createGain()
-  oscillator.type = type
-  oscillator.frequency.setValueAtTime(frequency, start)
-  oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration)
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainValue), start + 0.008)
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  oscillator.connect(gain).connect(ctx.destination)
-  activeWebAudioSources.add(oscillator)
-  oscillator.addEventListener('ended', () => activeWebAudioSources.delete(oscillator), { once: true })
-  oscillator.start(start)
-  oscillator.stop(start + duration + 0.02)
-}
-
-function noise(ctx: AudioContext, duration: number, gainValue: number, frequency: number, delay = 0) {
-  if (!noiseBuffer || noiseBuffer.sampleRate !== ctx.sampleRate) {
-    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-    const data = noiseBuffer.getChannelData(0)
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1
+function preloadSamples(ctx: AudioContext) {
+  for (const file of Object.keys(soundFiles)) {
+    const name = file.split('/').pop()?.replace(/\.mp3$/, '')
+    if (name) void cacheSample(ctx, name)
   }
-  const start = ctx.currentTime + delay
-  const source = ctx.createBufferSource()
-  const filter = ctx.createBiquadFilter()
-  const gain = ctx.createGain()
-  source.buffer = noiseBuffer
-  filter.type = 'bandpass'
-  filter.frequency.value = frequency
-  filter.Q.value = 0.7
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainValue), start + 0.006)
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  source.connect(filter).connect(gain).connect(ctx.destination)
-  activeWebAudioSources.add(source)
-  source.addEventListener('ended', () => activeWebAudioSources.delete(source), { once: true })
-  source.start(start)
-  source.stop(start + duration + 0.02)
 }
 
-function renderSound(name: SoundName) {
-  const ctx = audioContext()
-  const volume = readVolume()
-  const t = (frequency: number, duration: number, gain: number, delay = 0, end = frequency, type: OscillatorType = 'sine') => tone(ctx, frequency, duration, gain * volume, delay, end, type)
-  const n = (duration: number, gain: number, frequency: number, delay = 0) => noise(ctx, duration, gain * volume, frequency, delay)
+export function getSoundSettings() {
+  return { enabled, volume }
+}
 
-  switch (name) {
-    case 'ui-click': t(520, .055, .09, 0, 430, 'triangle'); break
-    case 'ui-back': t(440, .09, .1, 0, 270, 'triangle'); break
-    case 'ui-confirm': t(520, .08, .09); t(740, .12, .1, .07); break
-    case 'ui-delete': n(.1, .08, 900); t(190, .13, .11, 0, 95, 'square'); break
-    case 'game-start': t(260, .12, .09); t(390, .13, .1, .09); t(620, .2, .11, .18); break
-    case 'card-draw': break
-    case 'blobben-card-draw': break
-    case 'pyramid-card-reveal': break
-    case 'card-flip': n(.045, .07, 2600); t(620, .045, .045, .03, 390, 'triangle'); break
-    case 'correct': break
-    case 'wrong': break
-    case 'success': t(440, .1, .08); t(660, .11, .1, .08); t(880, .2, .11, .17); break
-    case 'player-change': t(360, .08, .07); t(540, .1, .08, .07); break
-    case 'notification': t(720, .08, .08); t(920, .1, .07, .09); break
-    case 'favorite-on': t(540, .09, .08); t(820, .14, .1, .07); break
-    case 'favorite-off': t(620, .08, .08); t(390, .12, .08, .06); break
-    case 'collect-card': n(.12, .08, 1500); t(500, .08, .08, .05); t(720, .12, .09, .11); break
-    case 'remove-card': n(.11, .09, 1100); t(390, .1, .08, 0, 220, 'triangle'); break
-    case 'game-finish': t(330, .12, .08); t(495, .14, .09, .09); t(660, .16, .1, .19); t(990, .3, .11, .3); break
+export function setSoundEffectsEnabled(value: boolean) {
+  enabled = value
+  persist(ENABLED_KEY, String(value))
+  if (value) void unlockAudio()
+  else {
+    stopAllSounds()
+    if (context?.state === 'running') void context.suspend().catch(() => {})
   }
+}
+
+export function setSoundEffectsVolume(value: number) {
+  volume = clampVolume(value)
+  persist(VOLUME_KEY, String(volume))
+  if (master && context) master.gain.setTargetAtTime(volume, context.currentTime, .02)
+  for (const audio of mediaFallback.values()) audio.volume = volume
+}
+
+export function unlockAudio(): Promise<boolean> {
+  if (!enabled || document.hidden) return Promise.resolve(false)
+  configureEffectsSession()
+  if (context?.state === 'running') return Promise.resolve(true)
+  if (unlockPromise) return unlockPromise
+  try {
+    const ctx = createContext()
+    if (!ctx) return Promise.resolve(false)
+    // Do this synchronously in the actual user gesture (including iOS PWAs).
+    const silent = ctx.createBufferSource()
+    silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    silent.connect(ctx.destination)
+    silent.start()
+    preloadSamples(ctx)
+    const pending = ctx.resume().then(() => ctx.state === 'running').catch(() => false)
+    unlockPromise = pending
+    void pending.finally(() => { if (unlockPromise === pending) unlockPromise = null })
+    return pending
+  } catch { return Promise.resolve(false) }
+}
+
+export function stopSound(name: SoundName) {
+  pendingCues.delete(name)
+  const source = activeSources.get(name)
+  if (source) {
+    activeSources.delete(name)
+    try { source.stop() } catch { /* Already ended. */ }
+  }
+  const audio = mediaFallback.get(name)
+  if (audio) {
+    audio.pause()
+    try { audio.currentTime = 0 } catch { /* Metadata not ready yet. */ }
+  }
+}
+
+function stopAllSounds() {
+  for (const name of [...pendingCues.keys(), ...activeSources.keys(), ...mediaFallback.keys()]) stopSound(name)
+}
+
+function playMediaFallback(name: SoundName) {
+  // HTMLAudioElement can register as Now Playing in iOS even for a short
+  // cue. Never use it on an iPhone or iPad. Older TVs may still need it.
+  if (isAppleMobile || document.hidden || !enabled || volume === 0) return
+  const url = soundUrl(name)
+  if (!url) return
+  try {
+    let audio = mediaFallback.get(name)
+    if (!audio) {
+      audio = new Audio(url)
+      audio.preload = 'auto'
+      audio.setAttribute('playsinline', '')
+      mediaFallback.set(name, audio)
+    }
+    audio.volume = volume
+    void audio.play().catch(() => { /* An autoplay restriction must not block gameplay. */ })
+  } catch { /* Sound is optional. */ }
+}
+
+function playBuffer(name: SoundName, sample: AudioBuffer) {
+  if (!context || context.state !== 'running' || !master || !enabled || volume === 0 || document.hidden) return
+  const source = context.createBufferSource()
+  source.buffer = sample
+  source.connect(master)
+  activeSources.set(name, source)
+  source.addEventListener('ended', () => {
+    if (activeSources.get(name) === source) activeSources.delete(name)
+    source.disconnect()
+  }, { once: true })
+  source.start()
 }
 
 export function playSound(name: SoundName) {
-  if (!readEnabled()) return
+  if (!enabled || volume === 0 || document.hidden) return
   if (clickDispatchActive) soundPlayedForClick = true
-  if (name === 'card-draw') {
-    playCardDraw()
-    if (!unlocked || context?.state !== 'running') void unlockAudio()
+  stopSound(name)
+  const sample = buffers.get(name)
+  if (context?.state === 'running' && sample) {
+    playBuffer(name, sample)
     return
   }
-  if (name === 'blobben-card-draw') {
-    playBlobbenCardDraw()
-    if (!unlocked || context?.state !== 'running') void unlockAudio()
+  // Unlock from the originating gesture and queue only fresh cues. The
+  // first tap may need to wait very briefly for a sample to decode.
+  const ticket = Symbol(name)
+  pendingCues.set(name, ticket)
+  const startedAt = performance.now()
+  const ready = unlockAudio()
+  const ctx = context
+  if (!ctx) {
+    pendingCues.delete(name)
+    playMediaFallback(name)
     return
   }
-  if (name === 'pyramid-card-reveal') {
-    playPyramidCardReveal()
-    if (!unlocked || context?.state !== 'running') void unlockAudio()
-    return
-  }
-  if (name === 'correct') {
-    playCorrectSound()
-    if (!unlocked || context?.state !== 'running') void unlockAudio()
-    return
-  }
-  if (name === 'wrong') {
-    playWrongSound()
-    if (!unlocked || context?.state !== 'running') void unlockAudio()
-    return
-  }
-  // Web-Audio-Nodes may be queued while suspended. Creating them directly in
-  // the originating event keeps iOS' user activation; resume releases them.
-  renderSound(name)
-  if (!unlocked || context?.state !== 'running') void unlockAudio()
+  void Promise.all([ready, cacheSample(ctx, name)]).then(([running, decoded]) => {
+    if (pendingCues.get(name) !== ticket) return
+    pendingCues.delete(name)
+    if (!enabled || volume === 0 || document.hidden || performance.now() - startedAt > 250) return
+    if (running && decoded) playBuffer(name, decoded)
+    else playMediaFallback(name)
+  }).catch(() => {})
 }
+
+// A real pointer/key gesture warms the audio buffers before the click
+// action. Do not initialize a media session on startup when sounds are off.
+document.addEventListener('pointerdown', () => { if (enabled && context?.state !== 'running') void unlockAudio() }, { capture: true, passive: true })
+document.addEventListener('keydown', () => { if (enabled && context?.state !== 'running') void unlockAudio() }, { capture: true })
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return
+  stopAllSounds()
+  if (context?.state === 'running') void context.suspend().catch(() => {})
+})
+window.addEventListener('pagehide', () => {
+  stopAllSounds()
+  if (context?.state === 'running') void context.suspend().catch(() => {})
+})
 
 const actionSoundMap: Record<ActionSoundCategory, SoundName> = {
   back: 'ui-back',
@@ -324,6 +262,7 @@ function inferButtonSound(button: HTMLButtonElement | HTMLAnchorElement): Action
 document.addEventListener('click', () => {
   clickDispatchActive = true
   soundPlayedForClick = false
+  window.setTimeout(() => { clickDispatchActive = false; soundPlayedForClick = false }, 0)
 }, { capture: true })
 
 document.addEventListener('click', (event) => {
