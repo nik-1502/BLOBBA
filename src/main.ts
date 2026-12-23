@@ -1,4 +1,4 @@
-import { escapeHtml, safeColor } from './safeMarkup.ts'
+import { escapeHtml, safeColor, validGameSnapshot } from './safeMarkup.ts'
 import { decodeBlobbenSave, validOfflineBlobbenState } from './blobben-save.ts'
 import './style.css'
 import { isStandaloneApp, loadInitialTheme, saveWebAppTheme, type AppTheme } from './themePreference.ts'
@@ -46,6 +46,9 @@ import './green-player-selection-avatar.css'
 import './player-reorder.css'
 import './aurora-theme.css'
 import './aurora-landscape.css'
+import './tv.css'
+import { installTvNavigation, isTvBrowser } from './tvNavigation.ts'
+import { installAppUpdates } from './appUpdates.ts'
 import { installAuroraFeedback } from './auroraFeedback.ts'
 import { bindPlayerReordering } from './player-reorder.ts'
 import busfahrerGameImage from './assets/spielbild icons/blobb-fahrer-cover-clean.png'
@@ -86,6 +89,7 @@ function homeTileImage(src: string, portraitSrc?: string) {
 const app = document.querySelector<HTMLDivElement>('#app')!
 startLocalization()
 installAuroraFeedback()
+installTvNavigation(app)
 
 document.addEventListener('contextmenu', (event) => {
   const target = event.target instanceof Element ? event.target : null
@@ -511,6 +515,8 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
 }
 
 const BLOBBEN_SAVE_KEY = 'blobba.klatschen.save.v1'
+const BUSFAHRER_SAVE_KEY = 'blobba.busfahrer.save.v1'
+const ACTIVE_ROUND_KEY = 'blobba.active-round.v1'
 const FAVORITE_GAMES_STORAGE_KEY = 'blobbaFavoriteGames'
 const GAME_RULES_STORAGE_KEY = 'blobba.game-rules.v1'
 const CUSTOM_CARD_PRESETS_STORAGE_KEY = 'blobba.customCardPresets'
@@ -572,6 +578,7 @@ let editingPlayerId: string | null = null
 let setupMode: SetupMode = 'offline'
 let activeGame: GameKey = 'busfahrer'
 let resumeBlobbenState: KlatschenGameState | null = null
+let resumeBusfahrerState: BusfahrerGameState | null = null
 let blobbenResumeDismissed = false
 let skipBlobbenResumePromptOnce = false
 let previousRenderedRoute = ''
@@ -1482,17 +1489,19 @@ function openOnlineAvatarPicker() {
 
 function rememberOnlineRoom(group: OnlineGroup | null) {
   try {
-    if (!group) sessionStorage.removeItem(ONLINE_ROOM_RESUME_KEY)
+    if (!group) { sessionStorage.removeItem(ONLINE_ROOM_RESUME_KEY); if (isStandaloneApp() || isTvBrowser()) localStorage.removeItem(ONLINE_ROOM_RESUME_KEY) }
     else {
       const game = group.game_key === 'klatschen' ? 'klatschen' : 'busfahrer'
-      sessionStorage.setItem(ONLINE_ROOM_RESUME_KEY, `#${game}-online?invite=${encodeURIComponent(group.invite_code)}`)
+      const route = `#${game}-online?invite=${encodeURIComponent(group.invite_code)}`
+      sessionStorage.setItem(ONLINE_ROOM_RESUME_KEY, route)
+      if (isStandaloneApp() || isTvBrowser()) localStorage.setItem(ONLINE_ROOM_RESUME_KEY, route)
     }
   } catch { /* A shared invite can also be reopened directly. */ }
 }
 
 function rememberedRoomRoute(): string | null {
   try {
-    const route = sessionStorage.getItem(ONLINE_ROOM_RESUME_KEY)
+    const route = sessionStorage.getItem(ONLINE_ROOM_RESUME_KEY) ?? ((isStandaloneApp() || isTvBrowser()) ? localStorage.getItem(ONLINE_ROOM_RESUME_KEY) : null)
     return route && /^#(?:klatschen|busfahrer)-online\?invite=[A-Za-z0-9-]+$/.test(route) ? route : null
   } catch { return null }
 }
@@ -1924,6 +1933,7 @@ async function navigateWithHorizontalSlide(targetHash: string, direction: PageTr
   const outgoing = app.cloneNode(true) as HTMLElement
   outgoing.classList.add('page-transition-page', 'is-outgoing')
   outgoing.setAttribute('aria-hidden', 'true')
+  outgoing.querySelectorAll('[data-tv-focus]').forEach(element => element.removeAttribute('data-tv-focus'))
 
   skipNextHashRender = true
   window.location.hash = targetHash
@@ -2027,6 +2037,47 @@ function loadBlobbenGame(): KlatschenGameState | null {
   }
 }
 
+function saveBusfahrerGame(state: BusfahrerGameState) {
+  try {
+    if (!validGameSnapshot(state, 'busfahrer')) return false
+    const avatarIds = state.gamePlayers.map(player => avatarOptions.find(avatar => avatar.src === avatarDisplaySource(player.avatar, true))?.id ?? null)
+    localStorage.setItem(BUSFAHRER_SAVE_KEY, JSON.stringify({state, avatarIds}))
+    return true
+  } catch { return false }
+}
+
+function loadBusfahrerGame(): BusfahrerGameState | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BUSFAHRER_SAVE_KEY) ?? 'null') as {state?: BusfahrerGameState; avatarIds?: (string | null)[]} | null
+    if (!saved?.state || !validGameSnapshot(saved.state, 'busfahrer')) return null
+    saved.state.gamePlayers.forEach((player,index) => {
+      const avatarId = saved.avatarIds?.[index]
+      if (avatarId && avatarSource(avatarId)) player.avatar = avatarSource(avatarId)
+    })
+    return saved.state
+  } catch { return null }
+}
+
+function rememberActiveRound(route: string) {
+  if (!isStandaloneApp() && !isTvBrowser()) return
+  try {
+    if (route === '#klatschen' || route === '#busfahrer') localStorage.setItem(ACTIVE_ROUND_KEY, route)
+    else if (!/^#(?:klatschen|busfahrer)-online\?invite=/.test(window.location.hash)) localStorage.removeItem(ACTIVE_ROUND_KEY)
+  } catch { /* The game remains playable without storage. */ }
+}
+
+function preserveRoundForUpdate() {
+  if (isPageTransitionRunning || onlineJoining || onlineStarting || onlineSwitching || onlineLeaving) return false
+  if (onlineGroup.groupId) return !onlineActionsLocked()
+  const route = location.hash.split('?')[0]
+  if (route === '#klatschen' && app.querySelector('#klatschen-game')) {
+    const state = getKlatschenState()
+    return validOfflineBlobbenState(state) && saveBlobbenGame(state, true)
+  }
+  if (route === '#busfahrer' && app.querySelector('#busfahrer-game')) return saveBusfahrerGame(getBusfahrerState())
+  return true
+}
+
 function restartBlobbenInPlace() {
   if (setupMode === 'online' && onlineGroup.groupId && onlineActionsLocked()) {
     showHybridNotice('Der Spielstand wird synchronisiert. Bitte warte kurz.')
@@ -2088,6 +2139,8 @@ function renderPage() {
     else blobbenResumeDismissed = false
   }
   const rerenderingBlobbenGame = routeBase === '#klatschen' && previousRenderedRoute === routeBase
+  const rerenderingBusfahrerGame = routeBase === '#busfahrer' && previousRenderedRoute === routeBase
+  rememberActiveRound(routeBase ?? '')
   previousRenderedRoute = routeBase ?? ''
   const inviteFromRoute = new URLSearchParams(routeQuery).get('invite')
   if (inviteFromRoute) pendingInviteCode = inviteFromRoute.trim().toUpperCase()
@@ -2098,10 +2151,14 @@ function renderPage() {
   if (routeBase === '#busfahrer') {
     activeGame = 'busfahrer'
     const snapshot = gamePlayerSnapshot.length ? gamePlayerSnapshot : players
+    const isOnlineGame = setupMode === 'online' && Boolean(onlineGroup.groupId)
+    const savedState = !isOnlineGame ? resumeBusfahrerState ?? (rerenderingBusfahrerGame ? loadBusfahrerGame() : null) : null
+    resumeBusfahrerState = null
     app.innerHTML = '<main class="busfahrer-page" id="busfahrer-game"></main>'
     unmountCurrentPage = mountBusfahrer(app.querySelector<HTMLElement>('#busfahrer-game')!, snapshot.map(({ profileId, name, avatar, avatarColor }) => ({ id: profileId, name, avatar, avatarColor })), {
       difficulty: busfahrerDifficulty,
-      ...(setupMode === 'online' && onlineGroup.groupId ? {
+      ...(!isOnlineGame ? { initialState: savedState, onStateChange: saveBusfahrerGame } : {}),
+      ...(isOnlineGame ? {
       localPlayerId: authSession?.user.id,
       actionsLocked: onlineActionsLocked,
       initialState: onlineGroup.gameState && 'gamePlayers' in onlineGroup.gameState ? onlineGroup.gameState : null,
@@ -2113,20 +2170,20 @@ function renderPage() {
   }
   if (routeBase === '#klatschen') {
     activeGame = 'klatschen'
-    const snapshot = gamePlayerSnapshot.length ? gamePlayerSnapshot : players
+    const isOnlineGame = setupMode === 'online' && Boolean(onlineGroup.groupId)
+    const savedState = !isOnlineGame ? resumeBlobbenState ?? (rerenderingBlobbenGame ? loadBlobbenGame() : null) : null
+    const snapshot = savedState ? rosterFromBlobbenState(savedState) : gamePlayerSnapshot.length ? gamePlayerSnapshot : players
     app.innerHTML = '<main class="busfahrer-page" id="klatschen-game"></main>'
     const gameCardCounts = {
       ...blobbenCardCounts,
       'Blobb-Partner': Math.max(0, snapshot.length - 2),
     }
-    const isOnlineGame = setupMode === 'online' && Boolean(onlineGroup.groupId)
-    const savedState = !isOnlineGame ? resumeBlobbenState ?? (rerenderingBlobbenGame ? loadBlobbenGame() : null) : null
     resumeBlobbenState = null
     unmountCurrentPage = mountKlatschen(app.querySelector<HTMLElement>('#klatschen-game')!, snapshot.map(({ profileId, name, avatar, avatarColor }) => ({ id: profileId, name, avatar, avatarColor })), {
       cardCounts: gameCardCounts,
       onSettings: showBlobbenSettingsMenu,
       deferInitialDealUntilTransition: isPageTransitionRunning,
-      ...(!isOnlineGame ? { initialState: savedState, onStateChange: saveBlobbenGame } : {}),
+      ...(!isOnlineGame ? { initialState: savedState, onStateChange: (state) => { saveBlobbenGame(state, true) } } : {}),
       ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); blobbenResumeDismissed = true; resumeBlobbenState = null } } : {}),
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       canControlPlayer: canControlOnlineSlot,
@@ -2136,7 +2193,7 @@ function renderPage() {
       onLeave: () => { void leaveCurrentOnlineGroup() },
       } : {}),
     })
-    if (!isOnlineGame) saveBlobbenGame(getKlatschenState())
+    if (!isOnlineGame) saveBlobbenGame(getKlatschenState(), true)
     return
   }
   if (routeBase === '#busfahrer-menu' || routeBase === '#klatschen-menu') {
@@ -4227,7 +4284,18 @@ onAuthChanged((session) => {
     }, 0)
   }
 })
+if (!location.hash && (isStandaloneApp() || isTvBrowser())) {
+  try {
+    const route = localStorage.getItem(ACTIVE_ROUND_KEY)
+    if ((route === '#klatschen' && (loadBlobbenGame() || rememberedRoomRoute()?.startsWith('#klatschen-'))) ||
+        (route === '#busfahrer' && (loadBusfahrerGame() || rememberedRoomRoute()?.startsWith('#busfahrer-')))) {
+      history.replaceState(null, '', route)
+    }
+  } catch { /* A fresh home screen remains available. */ }
+}
 restoreOnlineRoomRoute()
+if (location.hash === '#klatschen') resumeBlobbenState = loadBlobbenGame()
+if (location.hash === '#busfahrer') resumeBusfahrerState = loadBusfahrerGame()
 void loadAuthState()
-if (window.location.hash === '#klatschen' && loadBlobbenGame()) history.replaceState(null, '', '#klatschen-menu')
 renderPage()
+installAppUpdates({coldOnly: isStandaloneApp() && !isTvBrowser(), prepareReload: preserveRoundForUpdate})

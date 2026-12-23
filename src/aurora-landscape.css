@@ -754,3 +754,247 @@
     font-size: clamp(.75rem,3.8dvh,.9rem); line-height: 1.17;
   }
 }
+
+/* BLOBB-FAHRER's summary and action rows must fit in the actual game
+   viewport, even with mobile browser chrome and at the end of a round. */
+@media (orientation: landscape) {
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game > .busfahrer-shell:has(.game-summary-panel) {
+    height: 100%; min-height: 0; overflow: hidden;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-stage:has(.game-summary-panel) {
+    display: grid; grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(0,1fr); min-height: 0;
+    padding: 0; gap: 6px; flex: 1 1 0;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel {
+    grid-row: 2; width: min(840px,100%); height: 100%; min-height: 0;
+    justify-self: center; grid-template-rows: auto minmax(0,1fr) 44px;
+    align-items: start; gap: 6px; padding: 8px 12px; overflow: hidden;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel h2 {
+    font-size: clamp(1.05rem,4.7dvh,1.8rem); line-height: 1.15;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel .game-stats-table {
+    align-self: stretch; min-height: 0; max-height: 100%; overflow-y: auto;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel .game-stats-row {
+    padding: 5px 9px;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel .game-stats-player .pyramid-target-avatar {width: 28px; height: 28px;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-summary-panel > .game-button {
+    position: static; align-self: stretch; width: 100%; min-height: 44px; height: 44px; padding: 5px 10px;
+  }
+
+  /* There are eight card ranks (7–Ace), not thirteen. Give each actual
+     stack a dedicated equal cell in the wide-screen sidebar. */
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .used-card-list {
+    display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 3px; width: 100%; min-width: 0;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .used-card-stack {
+    min-width: 0; width: 100%;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel {
+    container-type: size; min-width: 0;
+    --pyramid-grid-gap: 2px; --pyramid-row-card-gap: 4px; --pyramid-shift: 0px;
+    --phase-action-height: 44px;
+    /* Four rows, each 7/5 of the card width; leave room for the title,
+       gaps and dedicated bottom action before calculating card width. */
+    --pyramid-card-width: max(12px,min(47px,9cqw,calc((100cqh - 78px) * 5 / 28)));
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(0,1fr) var(--phase-action-height);
+    row-gap: 3px;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel h2 {
+    margin: 0; font-size: clamp(.95rem,4.5dvh,1.25rem); line-height: 1.1;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid {margin: 0; width: 100%; min-height: 0; align-self: center;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid .playing-card {width: var(--pyramid-card-width);}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel > .game-button {
+    width: 100%; height: 44px; min-height: 44px; padding: 5px 8px; font-size: clamp(.84rem,3.8dvh,1.1rem);
+  }
+  /* Decisions belong in the same bottom row as the ordinary next action,
+     not floating over or beside the pyramid's cards. */
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel .pyramid-offer {
+    position: static; inset: auto; width: 100%; height: 44px;
+    display: grid; grid-template-columns: minmax(44px,.8fr) minmax(0,2.4fr) minmax(44px,.8fr);
+    gap: 5px; pointer-events: auto;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel :is(.pyramid-side-choice,.pyramid-offer-question) {
+    position: static; inset: auto; width: 100%; min-width: 0; max-width: none;
+    height: 44px; min-height: 44px; padding: 4px;
+    font-size: clamp(.7rem,3.4dvh,.96rem); line-height: 1.15; white-space: normal;
+    border-radius: 10px; text-align: center;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .pyramid-panel > .feedback {
+    top: 3px; right: 6px; width: min(88px,29%); min-height: 18px; height: auto;
+    font-size: clamp(.58rem,2.6dvh,.85rem); padding: 2px 3px;
+  }
+
+}
+
+@media (orientation: landscape) {
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel {
+    container-type: size; min-width: 0;
+    --bus-edge-gap: 0px;
+    --bus-prompt-height: 22px;
+    --bus-control-height: clamp(44px,7dvh,64px);
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(0,1fr) 2px minmax(22px,auto) var(--bus-control-height);
+    align-content: stretch; gap: 4px;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel h2 {
+    margin: 0; font-size: clamp(.95rem,4.5dvh,1.65rem); line-height: 1.1;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-card-row {
+    --bus-slot-count: 5;
+    --bus-slot-gap: clamp(3px,1.5cqw,9px);
+    width: 100%; min-width: 0; min-height: 0; padding: 0;
+    gap: var(--bus-slot-gap); align-items: center; justify-content: space-evenly;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-card-row:has(> .playing-card:nth-child(4):last-child) {--bus-slot-count: 4;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-card-row:has(> .playing-card:nth-child(6):last-child) {--bus-slot-count: 6;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-card-row .playing-card {
+    width: max(15px,min(104px,calc((100cqw - (var(--bus-slot-count) - 1) * var(--bus-slot-gap)) / var(--bus-slot-count)),calc((100cqh - 126px) * 5 / 7)));
+    min-width: 0; height: auto; flex: 0 1 auto;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-dashed-line {width: 100%; height: 2px;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-prompt-zone {
+    width: 100%; min-width: 0; height: auto; min-height: 22px;
+    font-size: clamp(.8rem,3.6dvh,1rem); line-height: 1.2;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-prompt-zone .feedback {padding: 2px 6px; min-height: 0;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel > .choice-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel > :is(.choice-grid,.game-button) {
+    width: 100%; min-width: 0; height: var(--bus-control-height); min-height: var(--bus-control-height);
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel .choice-grid :is(.game-button,.three-choices) {
+    width: 100%; min-width: 0; gap: 5px;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .bus-panel .game-button {
+    height: var(--bus-control-height); min-height: var(--bus-control-height); padding: 4px 7px; font-size: clamp(.82rem,3.7dvh,1.1rem);
+  }
+}
+
+/* The "your turn" screen must use the wide layout on iPads and laptops too,
+   never the old portrait frame with its negative vertical extension. */
+@media (orientation: landscape) {
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game > .busfahrer-shell:has(.player-turn-wrap) {
+    height: 100%; min-height: 0; overflow: hidden;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-stage:has(.player-turn-wrap) {
+    display: grid; grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr); min-height: 0; flex: 1 1 0; padding: 0; gap: 0;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-stage:has(.player-turn-wrap) > .current-player-footer {display:none;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-wrap {
+    grid-area: 1/1; display: grid; width: 100%; height: 100%; min-height: 0; padding: 0;
+    align-content: stretch;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen {
+    --turn-avatar-size: clamp(90px,36dvh,260px);
+    position: relative; inset: auto; width: 100%; height: 100%; min-height: 0;
+    display: grid; grid-template-columns: minmax(0,42%) minmax(0,1fr);
+    grid-template-rows: 1fr auto 1fr; grid-template-areas: 'avatar name' 'avatar prompt' 'avatar action';
+    justify-items: center; align-items: center; gap: 8px; padding: clamp(10px,2dvh,24px);
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-avatar {grid-area: avatar; max-width: 100%;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen h2 {grid-area: name; align-self: end; margin: 0;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .turn-player-name {font-size: clamp(1.35rem,6dvh,3rem);}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen > .player-turn-prompt {grid-area: prompt; margin: 0; font-size: clamp(.9rem,3.8dvh,1.3rem);}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions {grid-area: action; align-self: start; margin: 5px 0 0;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions .game-button {height: 44px; min-height: 44px; font-size: 1rem;}
+
+  /* The resume prompt is mounted inside #app and must always overlay the
+     scrollable lobby, including when a browser restores a scrolled page. */
+  html[data-theme-choice='aurora'][data-theme='neon'] .blobben-resume-backdrop {
+    position: fixed; inset: 0; padding: var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
+    z-index: 21000;
+  }
+}
+
+/* A visible browser toolbar can reduce a nominally modern phone to just
+   280–300 CSS pixels. Reserve those last pixels for game content. */
+@media (orientation: landscape) and (max-height: 300px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-shell {gap: 2px; padding-top: 4px; padding-bottom: 6px;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header > button {height: 38px; min-height: 38px; max-height: 38px;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header h1 {font-size: 1.3rem !important;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-global-rule {font-size: .68rem; padding: 1px 7px; margin: 0 auto;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game :is(.klatschen-play-screen,.klatschen-card-screen) {--wide-action-height: 40px; --wide-frame-gap: 8px;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-card :is(.klatschen-drawn-front,.klatschen-drawn-front:has(.aurora-card-copy > small)) {
+    --card-symbol-size: 30px; --card-content-gap: 3px; padding: 5px 7px;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review > .klatschen-detective-secret summary,
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review > div:last-child > .game-button {height: 39px; min-height: 39px;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review:has(.klatschen-detective-secret[open]) {
+    padding: 5px 8px; gap: 3px 8px;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review > h2 {font-size: .98rem; margin-bottom: 0;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game > .busfahrer-shell {padding-top: 4px; padding-bottom: 6px; gap: 2px;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .busfahrer-header > button {height: 40px; min-height: 40px; max-height: 40px; padding: 5px 8px; font-size: .87rem;}
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-progress {
+    grid-template-columns: auto minmax(65px,1fr) auto; gap: 5px; font-size: .66rem;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .game-progress .progress-track {grid-column: 2; grid-row: 1;}
+}
+
+
+/* Large and small landscape screens use the same single-line game header.
+   Hidden playing-card fronts stay hidden even in WebKit 3D compositing. */
+@media (orientation: landscape) {
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game > .busfahrer-shell {
+    height: 100%; min-height: 0; overflow: hidden;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .busfahrer-header {
+    grid-template-columns: minmax(70px,1fr) minmax(0,2fr) minmax(70px,1fr);
+    gap: clamp(5px,1vw,12px); align-items: center;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .busfahrer-game-title {
+    display: flex; flex-direction: row; align-items: center; justify-content: center;
+    font-size: clamp(1.2rem,4.4dvh,2.4rem) !important; line-height: 1.08; white-space: nowrap;
+    margin: 0;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .busfahrer-game-title > span {
+    display: inline; font-size: inherit !important; line-height: inherit;
+  }
+  html[data-theme-choice][data-theme='neon'] #busfahrer-game .playing-card:not(.is-revealed) .card-front {visibility: hidden;}
+}
+
+/* Preserve both original palettes and images while fixing their old
+   landscape-only clipping found in the device audit. */
+@media (orientation: landscape) {
+  html:is([data-theme-choice='green'],[data-theme-choice='neon'])[data-theme='neon'] #busfahrer-game > .busfahrer-shell {
+    height:100%; min-height:0;
+    padding: max(6px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  }
+}
+@media (orientation: landscape) and (max-height:620px) {
+  html:is([data-theme-choice='green'],[data-theme-choice='neon'])[data-theme='neon'] #busfahrer-game .game-stage:has(:is(.question-panel,.pyramid-panel,.pyramid-target-screen,.bus-panel)) {
+    min-height:0;grid-template-rows:auto clamp(42px,16dvh,80px) minmax(0,1fr);gap:5px;
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon'])[data-theme='neon'] #busfahrer-game :is(.question-panel,.pyramid-panel,.bus-panel) {
+    --phase-action-height:40px;padding:6px 10px;overflow:auto;overscroll-behavior:contain;
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon'])[data-theme='neon'] #busfahrer-game .game-stage:has(.question-panel) .question-panel {
+    --phase-one-control-height:40px;--phase-one-feedback-height:28px;
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon'])[data-theme='neon'] #busfahrer-game .game-stage:has(.question-panel) .question-card-slot .playing-card {
+    width:clamp(36px,14dvh,80px);
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon']) .home-page .game-tile-wrap {
+    aspect-ratio:auto; height:clamp(132px,calc(100dvh - 142px),390px);
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon']) .home-page .game-list .busfahrer-button {
+    height:100%; min-height:0; padding: 8px; gap:4px;
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon']) .home-page .game-list .busfahrer-button-label{
+    font-size:clamp(.85rem,4dvh,1.8rem);
+  }
+  html:is([data-theme-choice='green'],[data-theme-choice='neon']) .home-page .favorite-heart-button {
+    width:40px;height:40px;padding:8px;top:8px;right:8px;
+  }
+}

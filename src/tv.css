@@ -1,0 +1,77 @@
+/* A clear, high-contrast D-pad cursor, independent of the selected theme.
+   Inputs with visually hidden checkboxes highlight their visible label. */
+html[data-tv=true] [data-tv-focus] {
+  outline: 3px solid #fff3a6 !important;
+  outline-offset: -3px !important;
+  box-shadow: inset 0 0 0 5px #122332, 0 0 14px #ffe2a488 !important;
+}
+html[data-tv=true] [data-tv-focus=reorder] {outline-color: #9af4ff !important;}
+html[data-tv=true] :is(button,a,input,select,textarea,summary):focus {scroll-margin: 12px;}
+html[data-tv=true] .player-reorder-handle[data-tv-focus=reorder] {cursor:grabbing;}
+
+@media (orientation: landscape) {
+  /* TV safe margins are separate from phone/tablet browser safe areas.
+     Reserve a small border on all sides for television overscan. */
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] {
+    --wide-inset-top:  max(18px, 2.65vh);
+    --wide-inset-bottom: max(18px, 2.65vh);
+    --wide-inset-left: max(24px, 3vw);
+    --wide-inset-right: max(24px, 3vw);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-shell:not(.is-finished) {
+    width: 100%; max-width: none; height: 100%;
+    padding: var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
+    gap: clamp(8px,1.3vh,16px);
+    display: grid; grid-template-rows: clamp(82px,13vh,130px) minmax(0,1fr);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header {
+    height: 100%; align-items: center; grid-template-columns: 1fr auto 1fr;
+    position: relative; padding: 0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header > div {align-self: start;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header h1 {
+    font-size: clamp(2.15rem,4.2vw,4.4rem) !important; line-height: 1.04;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .busfahrer-header > button {
+    width: clamp(135px,15vw,260px); max-width: none; height: clamp(47px,7vh,76px); min-height: 0; max-height: none;
+    font-size: clamp(1.05rem,1.55vw,1.75rem); margin: 0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-global-rule {
+    position: absolute; top: calc(var(--wide-inset-top) + clamp(53px,8.5vh,88px)); left: 50%; transform: translateX(-50%);
+    margin: 0; font-size: clamp(.85rem,1.15vw,1.2rem); white-space: nowrap;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game :is(.klatschen-play-screen,.klatschen-card-screen) {
+    --wide-divider: 50%;
+    --wide-frame-gap: clamp(10px,1vw,20px);
+    --wide-action-height: clamp(48px,7vh,76px);
+    --tv-effects-height: clamp(48px,8cqh,78px);
+    --wide-rail: 0px;
+    --circle-card-width: clamp(24px,min(7.5cqh,4cqw),58px);
+    --circle-radius: max(18px,min(260px,calc((100cqh - var(--wide-footer) - var(--tv-effects-height) - 3 * var(--wide-frame-gap) - var(--circle-card-width) * 1.72)/2),calc((50cqw - 2 * var(--wide-frame-gap) - var(--circle-card-width) * 1.72)/2)));
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-cards {
+    inset: var(--wide-frame-gap) auto auto var(--wide-frame-gap);
+    width: calc(50% - 2 * var(--wide-frame-gap)); height: var(--tv-effects-height);
+    display: grid; align-items: center;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-cards > div {
+    grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(5px,.7vw,12px); max-width: 100%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-cards .klatschen-effect-slot {height: var(--tv-effects-height);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-cards .aurora-card-icon {width:clamp(28px,5.5cqh,54px);height:clamp(28px,5.5cqh,54px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-card-circle {
+    left: 25%; top: calc((100% - var(--wide-footer) + var(--tv-effects-height) + 2 * var(--wide-frame-gap))/2);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game :is(.klatschen-draw-button,.klatschen-next-button,.klatschen-players-button) {
+    font-size: clamp(1.12rem,1.62vw,1.85rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front {
+    --card-symbol-size: clamp(52px,6.3vw,100px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front > h2 {font-size:clamp(1.45rem,2.4vw,2.8rem);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > p {font-size:clamp(1.18rem,1.85vw,2.1rem);line-height:1.28;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > small {font-size:clamp(1.04rem,1.55vw,1.65rem);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front > .klatschen-drawn-player {font-size:clamp(.95rem,1.3vw,1.5rem);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game > .busfahrer-shell {width:100%;max-width:none;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .home-page {padding: var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);}
+}

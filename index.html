@@ -27,6 +27,26 @@
   <body>
     <div class="app-neon-background" aria-hidden="true"></div>
     <div id="app"></div>
+    <script>
+      // An old cached HTML page may point at bundles removed by a newer
+      // Pages release. Recover once, without affecting a running app.
+      window.addEventListener('error', async (event) => {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return
+        const current = document.querySelector('meta[name="blobba-build"]')?.content
+        if (!current) return
+        try {
+          const url = new URL('./version.json', document.baseURI)
+          url.searchParams.set('_', String(Date.now()))
+          const response = await fetch(url.href, { cache: 'no-store' })
+          if (!response.ok) return
+          const { version } = await response.json()
+          const target = new URL(location.href)
+          if (typeof version !== 'string' || !/^[a-f0-9]{16,64}$/.test(version) || version === current || target.searchParams.get('blobbaVersion') === version) return
+          target.searchParams.set('blobbaVersion', version)
+          location.replace(target.href)
+        } catch { /* Offline: keep the original page. */ }
+      }, true)
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

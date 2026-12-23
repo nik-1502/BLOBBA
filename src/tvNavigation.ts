@@ -1,0 +1,221 @@
+/** Four-way spatial navigation for a TV remote. Rectangles, not DOM order,
+ * determine directional moves. Native editable fields retain their keyboard. */
+export type Direction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
+export type NavRect = { left: number; top: number; right: number; bottom: number }
+
+export function directionalTarget(origin: NavRect, candidates: NavRect[], direction: Direction): number {
+  const horizontal = direction === 'ArrowLeft' || direction === 'ArrowRight'
+  const forward = direction === 'ArrowRight' || direction === 'ArrowDown'
+  const axis = (r: NavRect) => horizontal ? [r.left, r.right] : [r.top, r.bottom]
+  const cross = (r: NavRect) => horizontal ? [r.top, r.bottom] : [r.left, r.right]
+  const [a, b] = axis(origin), [c, d] = cross(origin)
+  let best = -1, bestScore = Infinity, bestInBeam = false
+  candidates.forEach((rect, index) => {
+    const [e, f] = axis(rect), [g, h] = cross(rect)
+    const advance = ((e + f) - (a + b)) / 2 * (forward ? 1 : -1)
+    if (advance <= 2) return
+    const crossGap = Math.max(0, g - d, c - h)
+    const crossCenter = Math.abs((g + h - c - d) / 2)
+    // Reject extreme diagonals, rather than wrapping at a screen boundary.
+    if (crossGap > advance * 1.65 + 12) return
+    const mainGap = Math.max(0, forward ? e - b : a - f)
+    const overlap = Math.min(d,h) - Math.max(c,g)
+    const inBeam = overlap >= Math.min(d-c,h-g) * .22
+    const score = mainGap + advance * .15 + crossGap * 2.8 + crossCenter * .72
+    if ((inBeam && !bestInBeam) || inBeam === bestInBeam && score < bestScore) {
+      bestScore = score; best = index; bestInBeam = inBeam
+    }
+  })
+  return best
+}
+
+export function isTvBrowser(agent: string = navigator.userAgent) {
+  return /webos|web0s|netcast|smart[- ]?tv|hbbtv|tizen/i.test(agent)
+}
+
+const selector = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button][tabindex]'
+const editingSelector = 'input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=hidden]),textarea,select,[contenteditable=true]'
+const gameActionSelector = '.klatschen-draw-button,.klatschen-next-button,.klatschen-detective-open,.game-stage .game-button.primary'
+const overlaySelector = '[aria-modal=true],.card-name-dialog-backdrop'
+const directions: Direction[] = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+const keyNames: Record<number, string> = {37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',461:'Escape'}
+
+function region(el: HTMLElement): HTMLElement {
+  if (el.matches('input[type=checkbox],input[type=radio]')) return el.closest('label') ?? el
+  if (el.matches('input[type=search]')) return el.closest<HTMLElement>('.game-search') ?? el
+  return el
+}
+function visible(el: HTMLElement) {
+  if (el.closest('[hidden],[inert],[aria-hidden=true]')) return false
+  const style = getComputedStyle(el)
+  return style.visibility === 'visible' && style.display !== 'none' && el.getClientRects().length > 0
+    && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0
+}
+function identity(el: HTMLElement) {
+  if (el.id) return '#' + el.id
+  return [el.tagName, ...Array.from(el.attributes).filter(a => a.name.startsWith('data-') && !a.name.startsWith('data-tv')).map(a => a.name + '=' + a.value), el.getAttribute('name'), el.getAttribute('value'), el.getAttribute('aria-label'), el.getAttribute('href'), el.textContent?.trim().slice(0,80)].join('|')
+}
+function getScope(app: HTMLElement) {
+  const overlays = Array.from(app.querySelectorAll<HTMLElement>(overlaySelector)).filter(visible)
+  // Inner dialogs (avatar picker, saved preset name) outrank their parent.
+  return overlays[overlays.length - 1] ?? app
+}
+function choices(scope: HTMLElement) {
+  return Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(el =>
+    !el.matches(':disabled,[aria-disabled=true]') && visible(region(el)) &&
+    !el.closest('.klatschen-drawn-back,[data-tv-ignore]') &&
+    !(el.closest('.klatschen-drawn-front') && !el.closest('.klatschen-drawn-inner.is-settled')))
+}
+function primary(scope: HTMLElement, list: HTMLElement[]): HTMLElement | undefined {
+  // Playing should never require moving across the entire screen every turn.
+  if (scope.id === 'app') {
+    for (const match of ['[data-klatschen-action=detective-open]','.klatschen-next-button','[data-klatschen-action=draw]','.player-turn-actions .game-button.primary']) {
+      const control = list.find(el => el.matches(match))
+      if (control) return control
+    }
+    if (scope.querySelector('.klatschen-draw-button:disabled,.klatschen-next-button:disabled:not([data-klatschen-action=wait])')) return undefined
+  }
+  return list.find(el => el.matches('[data-leave-cancel],[data-blobben-cancel],[data-resume-no]')) ?? list[0]
+}
+
+export function installTvNavigation(app: HTMLElement) {
+  if (!isTvBrowser()) return
+  document.documentElement.dataset.tv = 'true'
+  let selected: HTMLElement | null = null
+  let marker: HTMLElement | null = null
+  let previousIdentity = '', previousRoute = '', previousScope: HTMLElement | null = null
+  let editing: HTMLElement | null = null
+  let keyboardVisible = false
+  let reordering = false
+  let scheduled = 0
+
+  function clearMarker() { marker?.removeAttribute('data-tv-focus'); marker = null }
+  function select(el: HTMLElement, scroll = true) {
+    clearMarker()
+    selected = el
+    previousIdentity = identity(el)
+    marker = region(el)
+    marker.dataset.tvFocus = reordering ? 'reorder' : 'true'
+    // Focusing a webOS input immediately opens its system keyboard. First
+    // visually select it; only OK will actually focus the editable field.
+    if (el.matches(editingSelector)) {
+      if (document.activeElement !== el && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    } else if (!el.matches('input[type=checkbox],input[type=radio]')) {
+      el.focus({preventScroll: true})
+    } else if (document.activeElement !== el && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+    if (scroll) marker.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})
+  }
+  function restore() {
+    scheduled = 0
+    if (editing?.isConnected && document.activeElement === editing) return
+    if (editing && !editing.isConnected) editing = null
+    const scope = getScope(app), list = choices(scope), route = location.hash
+    const sameView = route === previousRoute && scope === previousScope
+    if (sameView && selected?.isConnected && list.includes(selected)) {
+      if (marker !== region(selected) || !marker?.hasAttribute('data-tv-focus')) select(selected, false)
+      return
+    }
+    reordering = false
+    const actual = document.activeElement
+    const active = actual instanceof HTMLElement && list.includes(actual) ? actual : null
+    const gameAction = sameView && selected?.matches(gameActionSelector)
+    const replacement = gameAction ? list.find(el => el.matches(gameActionSelector)) : null
+    if (gameAction && !replacement && scope.querySelector('#klatschen-game,#busfahrer-game')) {
+      // The next action is briefly disabled while the draw animation runs.
+      // Keep the intended selection rather than sending the cursor to Exit.
+      clearMarker(); return
+    }
+    const candidate = replacement ?? active ?? (sameView ? list.find(el => identity(el) === previousIdentity) : null) ?? primary(scope, list)
+    previousRoute = route; previousScope = scope
+    if (candidate) {
+      if (candidate === active && candidate.matches(editingSelector)) editing = candidate
+      select(candidate, false)
+    } else { clearMarker(); selected = null }
+  }
+  function schedule() { if (!scheduled) scheduled = requestAnimationFrame(restore) }
+  const observer = new MutationObserver(schedule)
+  observer.observe(app, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','aria-disabled','hidden','aria-hidden','class']})
+  window.addEventListener('hashchange', schedule)
+  app.addEventListener('transitionend', schedule)
+  app.addEventListener('animationend', schedule)
+  document.addEventListener('keyboardStateChange', event => {
+    const detail = (event as CustomEvent<{visibility?: boolean}>).detail
+    keyboardVisible = Boolean(detail?.visibility)
+    // LG briefly reports the keyboard hidden before showing the voice UI.
+    // Never blur on this event; keep dictated text attached to its input.
+  })
+  document.addEventListener('focusin', event => {
+    const el = event.target
+    if (!(el instanceof HTMLElement) || !app.contains(el) || !el.matches(selector)) return
+    if (el.matches(editingSelector)) editing = el
+    else if (editing !== el) editing = null
+    if (region(el) !== marker) {
+      clearMarker(); selected = el; previousIdentity = identity(el)
+      marker = region(el); marker.dataset.tvFocus = 'true'
+    }
+  })
+  document.addEventListener('focusout', event => {
+    if (event.target === editing) { editing = null; schedule() }
+  })
+  // Pointer mode and remote mode can be used interchangeably.
+  app.addEventListener('pointerdown', event => {
+    const el = event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null
+    if (el && choices(getScope(app)).includes(el)) {
+      reordering = false; clearMarker(); selected = el; previousIdentity = identity(el)
+      marker = region(el); marker.dataset.tvFocus = 'true'
+    }
+  })
+  document.addEventListener('keydown', event => {
+    const key = event.key && event.key !== 'Unidentified' ? event.key : keyNames[event.keyCode]
+    if (!key || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    if (keyboardVisible) return
+    if (editing && document.activeElement === editing) {
+      // Text, selection, the LG dictation UI and IME remain native.
+      const text = editing.matches('input:not([type=range]),textarea')
+      if (key === 'Escape' || key === 'Enter' && (text || editing.matches('input[type=range]'))) {
+        event.preventDefault(); event.stopPropagation(); const el = editing; editing = null; el.blur(); select(el)
+        return
+      }
+      if (!text || !directions.includes(key as Direction)) return
+      // An explicit D-pad press after the native keyboard closes returns to
+      // spatial navigation. No automatic blur during speech input.
+      const el = editing; editing = null; el.blur(); select(el, false)
+    }
+    if (!directions.includes(key as Direction) && key !== 'Enter') return
+    event.preventDefault(); event.stopPropagation()
+    restore()
+    const scope = getScope(app), list = choices(scope)
+    if (!selected || !list.includes(selected)) return
+    if (key === 'Enter') {
+      if (event.repeat) return
+      if (selected.matches('[data-player-reorder]')) {
+        reordering = !reordering; select(selected); return
+      }
+      if (selected.matches(editingSelector)) {
+        editing = selected; selected.focus();
+        if (selected instanceof HTMLSelectElement) { try { selected.showPicker?.() } catch { /* native select fallback */ } }
+        return
+      }
+      selected.click(); schedule(); return
+    }
+    if (reordering && selected.matches('[data-player-reorder]')) {
+      if (key === 'ArrowUp' || key === 'ArrowDown') {
+        // Existing reorder handler is keyboard accessible. Dispatch only
+        // locally so it doesn't re-enter this document-level remote handler.
+        selected.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:false,cancelable:true}))
+        selected.scrollIntoView({block:'nearest'})
+        return
+      }
+      reordering = false; select(selected)
+    }
+    const others = list.filter(el => el !== selected)
+    const index = directionalTarget(region(selected).getBoundingClientRect(), others.map(el => region(el).getBoundingClientRect()), key as Direction)
+    if (index >= 0) select(others[index]!)
+  }, true)
+  schedule()
+  window.addEventListener('pageshow', schedule)
+  window.setTimeout(schedule, 250)
+  window.setTimeout(schedule, 800)
+}

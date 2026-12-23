@@ -465,7 +465,7 @@ function renderBus() {
       : `<div class="choice-grid">${first
         ? `<button class="game-button choice-red" data-bus-choice="red"${busDisabled}>Rot</button><button class="game-button choice-blue" data-bus-choice="blue"${busDisabled}>Blau</button>`
         : `<div class="three-choices"><button class="game-button choice-higher" data-bus-choice="higher"${busDisabled}>Höher</button><button class="game-button choice-equal" data-bus-choice="equal"${busDisabled}>Gleich</button><button class="game-button choice-lower" data-bus-choice="lower"${busDisabled}>Tiefer</button></div>`}</div>`
-  return `${phaseHeader(3, complete ? 'Ziel erreicht' : `Karte ${busProgress + 1} von ${busCards.length}`)}<section class="bus-panel">
+  return `${phaseHeader(3, complete ? 'Ziel erreicht' : `Karte ${busProgress + 1} von ${busRoundLength}`)}<section class="bus-panel">
     <h2>${complete ? 'Geschafft!' : 'BLOBB-FAHRER'}</h2>
     <div class="bus-card-row">${Array.from({ length: busRoundLength }, (_, index) => {
       const card = busCards[index]
@@ -580,6 +580,7 @@ function renderGameWithSlide(direction: PhaseTransitionDirection) {
   const outgoing = gameRoot.cloneNode(true) as HTMLElement
   outgoing.classList.add('busfahrer-phase-transition-copy')
   outgoing.setAttribute('aria-hidden', 'true')
+  outgoing.querySelectorAll('[data-tv-focus]').forEach(element => element.removeAttribute('data-tv-focus'))
   document.body.append(outgoing)
   renderGame()
   gameRoot.classList.add('is-phase-transition-target')
