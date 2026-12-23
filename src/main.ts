@@ -453,7 +453,13 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
     if (button.hasAttribute('data-menu-add')) {
       const setup = createLocalPlayer(draftPlayers.length + 1, draftPlayers.map((player) => avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null))
       draftPlayers.push({ id: setup.profileId, name: setup.name, avatar: setup.avatar, avatarColor: setup.avatarColor, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
-      draw(); backdrop.querySelectorAll<HTMLInputElement>('.blobben-player-editor [data-player-entry]').item(draftPlayers.length - 1)?.focus(); return
+      draw()
+      const editor = backdrop.querySelector<HTMLElement>('.blobben-player-editor')
+      if (editor && appTheme === 'aurora' && window.matchMedia('(orientation: landscape)').matches) {
+        revealPlayerActions(editor, editor.querySelector('[data-menu-save-players]'))
+      }
+      editor?.querySelectorAll<HTMLInputElement>('[data-player-entry]').item(draftPlayers.length - 1)?.focus()
+      return
     }
     if (button.hasAttribute('data-menu-save-players')) {
       const state = getKlatschenState()
@@ -514,14 +520,14 @@ type HomeGameCategory = 'Alle' | typeof HOME_GAME_CATEGORIES[number]
 
 const HOME_GAMES = [
   {
-    id: 'blobfahrer',
-    categories: ['Kartenspiele', 'Klassiker', 'Verteilspiele', 'Wettkampf'],
-    searchTerms: ['blobfahrer', 'blobb-fahrer', 'busfahrer', 'bus', 'pyramide', 'karten'],
-  },
-  {
     id: 'blobben',
     categories: ['Kartenspiele', 'Lustig', 'Denkspiele', 'Teamspiele'],
     searchTerms: ['blobben', 'klatschen', 'klatsch', 'kartenkreis', 'regeln', 'aktionskarten'],
+  },
+  {
+    id: 'blobfahrer',
+    categories: ['Kartenspiele', 'Klassiker', 'Verteilspiele', 'Wettkampf'],
+    searchTerms: ['blobfahrer', 'blobb-fahrer', 'busfahrer', 'bus', 'pyramide', 'karten'],
   },
 ] as const
 
@@ -727,6 +733,8 @@ function matchingCustomCardPreset(counts: Record<string, number>, exceptId?: str
 }
 let pendingKeyboardPositionCleanup: (() => void) | undefined
 let maximumVisualViewportHeight = window.visualViewport?.height ?? window.innerHeight
+let keyboardBaselineLayoutWidth = window.innerWidth
+let landscapeAddedPlayerId: string | null = null
 const ACTIVE_PLAYER_KEYBOARD_GAP = 68
 const DEFAULT_IOS_KEYBOARD_DURATION = 250
 const ANIMATION_SPEED_MULTIPLIER = 1.15
@@ -2209,21 +2217,6 @@ function renderHome() {
       </section>
       <h2 class="home-section-title">Spiele</h2>
       <section class="game-list" aria-label="Spiele">
-      <div class="game-tile-wrap" data-home-game="blobfahrer">
-        <button class="busfahrer-button blobfahrer-home-button" type="button" aria-label="Busfahrer öffnen">
-          <span class="premium-game-frame" aria-hidden="true">
-            <i class="premium-game-card-surface"></i>
-            <i class="premium-game-frame-channel"></i>
-            <i class="premium-game-frame-details"></i>
-          </span>
-          ${appTheme === 'aurora' ? homeTileImage(auroraBus, auroraBusSmall)
-            : appTheme === 'green'
-            ? homeTileImage(busfahrerHomeImageGreen, busfahrerHomeImagePortrait)
-            : homeTileImage(usesNewDarkStyle() ? busfahrerGameImageNeonNew : appTheme === 'neon' ? busfahrerGameImageNeon : busfahrerGameImage)}
-          <span class="busfahrer-button-label">BLOBB-FAHRER</span>${appTheme === 'aurora' ? '<span class="aurora-game-tag">Karten · Pyramide · Bus</span><span class="aurora-play-mark" aria-hidden="true">▶</span>' : ''}
-        </button>
-        ${favoriteHeartMarkup('blobfahrer')}
-      </div>
       <div class="game-tile-wrap" data-home-game="blobben">
         <button class="busfahrer-button klatschen-home-button" type="button" aria-label="Blobben öffnen">
           <span class="premium-game-frame" aria-hidden="true">
@@ -2238,6 +2231,21 @@ function renderHome() {
           <span class="busfahrer-button-label">BLOBBEN</span>${appTheme === 'aurora' ? '<span class="aurora-game-tag">Kartenkreis · Aktionen</span><span class="aurora-play-mark" aria-hidden="true">▶</span>' : ''}
         </button>
         ${favoriteHeartMarkup('blobben')}
+      </div>
+      <div class="game-tile-wrap" data-home-game="blobfahrer">
+        <button class="busfahrer-button blobfahrer-home-button" type="button" aria-label="Busfahrer öffnen">
+          <span class="premium-game-frame" aria-hidden="true">
+            <i class="premium-game-card-surface"></i>
+            <i class="premium-game-frame-channel"></i>
+            <i class="premium-game-frame-details"></i>
+          </span>
+          ${appTheme === 'aurora' ? homeTileImage(auroraBus, auroraBusSmall)
+            : appTheme === 'green'
+            ? homeTileImage(busfahrerHomeImageGreen, busfahrerHomeImagePortrait)
+            : homeTileImage(usesNewDarkStyle() ? busfahrerGameImageNeonNew : appTheme === 'neon' ? busfahrerGameImageNeon : busfahrerGameImage)}
+          <span class="busfahrer-button-label">BLOBB-FAHRER</span>${appTheme === 'aurora' ? '<span class="aurora-game-tag">Karten · Pyramide · Bus</span><span class="aurora-play-mark" aria-hidden="true">▶</span>' : ''}
+        </button>
+        ${favoriteHeartMarkup('blobfahrer')}
       </div>
         <p class="game-filter-empty" role="status" hidden></p>
       </section>
@@ -3034,12 +3042,43 @@ function bindOfflineSetup() {
     const player = createLocalPlayer(players.length + 1)
     players.push(player)
     editingPlayerId = player.id
+    landscapeAddedPlayerId = appTheme === 'aurora' && window.matchMedia('(orientation: landscape)').matches ? player.id : null
     renderModeMenu()
+    if (landscapeAddedPlayerId && hasRoomForLandscapeLobbyActions()) revealLandscapeLobbyActions()
     activatePlayerInput(player.id, { selectAll: true, source: 'add' })
+    if (landscapeAddedPlayerId === player.id) requestAnimationFrame(() => {
+      if (landscapeAddedPlayerId === player.id && hasRoomForLandscapeLobbyActions()) revealLandscapeLobbyActions()
+    })
   })
   app.querySelector<HTMLButtonElement>('[data-start-game]')!.addEventListener('click', () => {
     startSetupGame(players, true)
   })
+}
+
+// Keep the newly appended player and the actions immediately below in view.
+// The existing keyboard positioning still takes precedence while typing.
+function revealPlayerActions(scroller: HTMLElement, action: Element | null) {
+  if (!action) return
+  const viewport = window.visualViewport
+  const visibleBottom = Math.min(scroller.getBoundingClientRect().bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight))
+  const shell = scroller.querySelector<HTMLElement>('.setup-shell') ?? scroller
+  const bottomInset = Math.max(10, Number.parseFloat(getComputedStyle(shell).paddingBottom) || 0)
+  const extraScroll = action.getBoundingClientRect().bottom - visibleBottom + bottomInset
+  if (extraScroll > 0) scroller.scrollTop += extraScroll
+}
+
+function hasRoomForLandscapeLobbyActions() {
+  const viewport = window.visualViewport
+  // On rotation the stored keyboard baseline can briefly describe the old
+  // portrait height. A full, sufficiently tall visual viewport can safely
+  // show the final row and both actions even during that transition.
+  return getKeyboardHeight() <= 40 || Boolean(viewport && viewport.height >= 220 && viewport.height + viewport.offsetTop >= window.innerHeight - 2)
+}
+
+function revealLandscapeLobbyActions() {
+  if (appTheme !== 'aurora' || !window.matchMedia('(orientation: landscape)').matches) return
+  const page = app.querySelector<HTMLElement>('.aurora-player-lobby')
+  if (page) revealPlayerActions(page, page.querySelector('[data-start-game]'))
 }
 
 function activatePlayerInput(
@@ -3308,6 +3347,12 @@ function handleVisualViewportChange() {
 
 function getKeyboardHeight() {
   const viewport = window.visualViewport
+  // Rotating the phone changes the layout viewport width. The old portrait
+  // height is not a keyboard baseline for the shorter landscape viewport.
+  if (appTheme === 'aurora' && Math.abs(window.innerWidth - keyboardBaselineLayoutWidth) > 20) {
+    keyboardBaselineLayoutWidth = window.innerWidth
+    maximumVisualViewportHeight = (viewport?.height ?? window.innerHeight) + (viewport?.offsetTop ?? 0)
+  }
   return viewport
     ? Math.max(0, maximumVisualViewportHeight - viewport.height - viewport.offsetTop)
     : 0
@@ -3435,6 +3480,10 @@ async function beginPlayerFocusTransition(input: HTMLInputElement, selectAll: bo
     if (transitionId === focusTransitionId) {
       pendingFocusPlayerId = null
       focusTransitionState = 'idle'
+      if (landscapeAddedPlayerId === playerId && hasRoomForLandscapeLobbyActions()) {
+        revealLandscapeLobbyActions()
+        landscapeAddedPlayerId = null
+      }
     }
     return
   }
@@ -3442,6 +3491,10 @@ async function beginPlayerFocusTransition(input: HTMLInputElement, selectAll: bo
   activePlayerInputId = playerId
   pendingFocusPlayerId = null
   focusTransitionState = 'idle'
+  if (landscapeAddedPlayerId === playerId && hasRoomForLandscapeLobbyActions()) {
+    revealLandscapeLobbyActions()
+    landscapeAddedPlayerId = null
+  }
 }
 
 function scheduleActivePlayerPositionUpdate() {
@@ -3568,6 +3621,8 @@ function finishNormalPlayerLayout(transitionId: number) {
   updatePlayerInputTabState(null)
   app.querySelector('.player-selection-page')?.classList.remove('is-player-keyboard-open')
   focusTransitionState = 'idle'
+  if (landscapeAddedPlayerId && players.at(-1)?.id === landscapeAddedPlayerId) revealLandscapeLobbyActions()
+  landscapeAddedPlayerId = null
 }
 
 function finishNormalPlayerLayoutImmediately() {
@@ -3591,9 +3646,7 @@ async function positionActivePlayer(transitionId: number) {
   const page = input?.closest<HTMLElement>('.player-selection-page')
   const viewport = window.visualViewport
   if (!input || !row || !content || !page || document.activeElement !== input) return false
-  const keyboardHeight = viewport
-    ? Math.max(0, maximumVisualViewportHeight - viewport.height - viewport.offsetTop)
-    : 0
+  const keyboardHeight = getKeyboardHeight()
   if (keyboardHeight <= 40) return false
   const keyboardTop = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)
   lastPlayerKeyboardTop = keyboardTop
