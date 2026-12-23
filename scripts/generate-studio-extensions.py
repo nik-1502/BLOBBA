@@ -11,6 +11,8 @@ import tempfile
 import sys
 sys.dont_write_bytecode = True
 import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly
 
 source = Path(__file__).with_name('generate-studio-sounds.py')
 spec = importlib.util.spec_from_file_location('studio_ii', source)
@@ -19,14 +21,12 @@ assert spec.loader
 spec.loader.exec_module(studio)
 r, b, c, f = studio.resonator, studio.bubble, studio.cushion, studio.physical_card
 
-# One gesture per ordinary action, no arpeggios or stacked chimes.
+# Short gestures for ordinary actions, no long arpeggios or stacked chimes.
 # Distinction comes from material, pitch movement and decay, not volume.
 def nav_open(m):
     r(m,65,0,.165,.20,0,'silk')
 def confirm(m):
     r(m,69,0,.175,.20,0,'silk')
-def turn_change(m):
-    r(m,62,0,.155,.20,0,'silk')
 def panel_open(m):
     b(m,330,405,0,.14,.20,0,.013,.085)
 def panel_close(m):
@@ -53,11 +53,37 @@ def step_up(m):
     r(m,75,0,.085,.20,0,'wood')
 def step_down(m):
     r(m,68,0,.09,.20,0,'wood')
-def draw(m):
-    # A single smooth pass of card stock, without the second sharp contact.
-    # Shape the treble only for this one cue; the approved deal is untouched.
-    f(m,'blobben-card-draw',.176,.473,.021,.34,.39,.09)
-    m[:]=studio.sosfilt(studio.butter(2,4400,btype='lowpass',fs=studio.RATE,output='sos'),m,axis=0)
+# User-approved A variants. Render directly from a clean signal and the original
+# PCM card recording, with no compression, EQ or time stretching.
+def final_a(name, output):
+    rate=studio.RATE
+    time=studio.time
+    smooth=studio.smooth
+    if name=='player-change':
+        def note(hz,d,gain,attack=.011,decay=.065):
+            t=time(d);ph=2*np.pi*hz*t
+            return gain*(np.sin(ph)+.12*np.sin(2*ph)*np.exp(-t/.033))*smooth(t/attack)*np.exp(-t/decay)*smooth((t[-1]-t)/.036)
+        x=np.zeros(round(.24*rate))
+        n=note(330,.12,.90);x[:len(n)]+=n
+        n=note(415,.15,.57,.010,.067);i=round(.068*rate);x[i:i+len(n)]+=n
+        peak,duration=.17,.27
+    else:
+        source=Path(__file__).with_name('audio-source')/'cut.wav'
+        sr,y=wavfile.read(source)
+        assert sr==44100 and y.ndim==1 and y.dtype==np.int16
+        x=resample_poly(y[round(.012*sr):round(.171*sr)].astype(float)/32768,160,147)
+        t=time(len(x)/rate)
+        x=x*smooth(t/.003)*smooth((t[-1]-t)/.022)
+        peak,duration=.25,.25
+    x=x*peak/np.max(np.abs(x))
+    lead=round(.012*rate)
+    x=np.pad(x,(lead,max(0,round(duration*rate)-len(x)-lead)))
+    with tempfile.TemporaryDirectory() as tmp:
+        wav=Path(tmp)/'cue.wav'
+        wavfile.write(wav,rate,np.int16(x*32767))
+        studio.encode(wav,output)
+    return 20*np.log10(np.sqrt(np.mean(x*x)))
+
 def answer_correct(m):
     f(m,'card-draw',.112,.229,.006,.12,.17,-.08)
     r(m,71,.10,.22,.21,.08,'silk')
@@ -68,14 +94,14 @@ def answer_wrong(m):
 
 SPECS=[
     ('nav-open',.205,.18,nav_open),('ui-confirm',.22,.19,confirm),
-    ('player-change',.20,.17,turn_change),('panel-open',.19,.175,panel_open),
+    ('player-change',.27,.17,None),('panel-open',.19,.175,panel_open),
     ('panel-close',.18,.16,panel_close),('settings-open',.15,.16,settings_open),
     ('roster-open',.23,.18,roster_open),('ui-select',.145,.155,select),
     ('toggle-on',.155,.17,toggle_on),('toggle-off',.145,.16,toggle_off),
     ('player-add',.21,.185,player_add),('player-remove',.18,.165,player_remove),
     ('avatar-select',.22,.185,avatar_select),('card-info-open',.185,.17,card_info_open),
     ('step-up',.13,.14,step_up),('step-down',.13,.14,step_down),
-    ('blobben-card-draw',.43,.265,draw),
+    ('blobben-card-draw',.25,.25,None),
     ('answer-correct',.43,.26,answer_correct),('answer-wrong',.42,.235,answer_wrong),
 ]
 
@@ -85,6 +111,9 @@ if __name__ == '__main__':
         tmp=Path(tmp)
         for name,duration,peak,design in SPECS:
             if selected and name not in selected: continue
+            if design is None:
+                print(name,round(final_a(name,studio.DEST/(name+'.mp3')),1),'dBFS RMS')
+                continue
             pcm=studio.render(name,duration,peak,design)
             wav=tmp/(name+'.wav');studio.write_wav(wav,pcm);studio.encode(wav,studio.DEST/(name+'.mp3'))
             print(name,round(20*np.log10(np.sqrt(np.mean((pcm.astype(float)/32768)**2))),1),'dBFS RMS')

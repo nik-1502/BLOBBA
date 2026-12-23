@@ -3,8 +3,9 @@
 The 17 unchanged original Studio II samples are the reference, not substitutes
 for newly designed actions. Unique new UI cues are rendered with the same
 resonators, palette, spatial effects and mastering chain as the preferred
-release. The new card draw uses a single softened pass of the familiar card recording,
-without extra synthetic bass or a second contact. The two Busfahrer answer
+release. The approved A card draw is a short excerpt of the original uncompressed
+CC0 cut.wav recording (see scripts/audio-source), without EQ, saturation or
+time stretching. Weiter uses two softly ascending notes (approved variant A). The two Busfahrer answer
 effects combine physical card texture with their own result motif.
 
 Use `python scripts/generate-studio-sounds.py` to recreate the original 20,

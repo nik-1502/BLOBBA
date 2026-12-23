@@ -278,7 +278,11 @@ html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(button,i
 html[data-theme-choice='aurora'][data-theme='neon'] .home-page :is(button,input,select):focus-visible {
   outline:2px solid var(--aurora-accent); outline-offset:3px;
 }
-html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page button:disabled {opacity:.48; box-shadow:none; filter:saturate(.4); cursor:not-allowed;}
+/* Keep the table's main action visually stable while dealing and revealing.
+   The native disabled attribute still prevents presses and keyboard activation. */
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page button:disabled:not(:where([data-klatschen-action='draw'],[data-klatschen-action='next'],[data-klatschen-action='choose-partner'])) {opacity:.48; box-shadow:none; filter:saturate(.4); cursor:not-allowed;}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game :is(.klatschen-draw-button,.klatschen-next-button):not([data-klatschen-action='wait']) {opacity:1; filter:none;}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game :is(.klatschen-draw-button,.klatschen-next-button):disabled:not([data-klatschen-action='wait']) {cursor:default;}
 html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.avatar-choice,.saved-profile-card,.theme-option,.card-preset-option,.difficulty-option) {
   color:var(--aurora-text); background:linear-gradient(145deg,#2c485b,#182b41);
   border:1px solid #63879a80; border-radius:16px; box-shadow:0 4px 12px #090f1940;
