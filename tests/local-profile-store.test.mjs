@@ -31,3 +31,16 @@ test('old saved profiles and multiple players retain names and avatar choices', 
   assert.deepEqual(read(storage), old)
   assert.equal(storage.getItem(PROFILE_STORAGE_KEY), JSON.stringify(old))
 })
+
+test('duplicate or invalid IDs are repaired and storage failure is reported', () => {
+  const damaged = { profiles: [{ id:'a', name:'Real', avatarId:'octi-pirate' }, { id:'a', name:'Duplicate', avatarId:'bier' }, { id:'', name:'Bad', avatarId:'bier' }], activeProfileId:'a', lastUsedProfileIds:['a','a','missing'] }
+  const storage = memoryStorage({ [PROFILE_STORAGE_KEY]: JSON.stringify(damaged) })
+  const recovered = read(storage)
+  assert.equal(recovered.profiles.length, 1)
+  assert.equal(recovered.profiles[0].name, 'Real')
+  assert.deepEqual(recovered.lastUsedProfileIds,['a'])
+  const blocked = { getItem: () => { throw Error('Storage unavailable') }, setItem: () => { throw Error('Quota exceeded') } }
+  assert.equal(read(blocked).profiles[0].id, 'initial-id')
+  assert.equal(saveLocalProfileStore(blocked, recovered), false)
+  assert.equal(saveLocalProfileStore(storage, recovered), true)
+})

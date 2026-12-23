@@ -79,7 +79,9 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-effect-slot.effect-question-master .klatschen-held-count { color: var(--effect-yellow-border); }
 .klatschen-status-avatar { display: grid; width: 27px; height: 27px; place-items: center; }
 .klatschen-status-avatar img { width: 100%; height: 100%; object-fit: contain; }
-.klatschen-held-dialog-backdrop { position: absolute; inset: 0; z-index: 20; display: grid; padding: 12px; place-items: center; background: rgba(4,2,10,.72); backdrop-filter: blur(5px); }
+.klatschen-held-dialog-backdrop,
+.klatschen-detective-backdrop { position: absolute; inset: 0; z-index: 20; display: grid; padding: 12px; place-items: center; background: rgba(4,2,10,.72); backdrop-filter: blur(5px); }
+.klatschen-detective-backdrop { z-index: 25; }
 .klatschen-held-dialog { display: flex; width: min(430px,100%); max-height: 100%; padding: clamp(18px,4vw,30px); border: 2px solid rgba(255,255,255,.25); border-radius: 22px; flex-direction: column; align-items: center; gap: 16px; color: #fff; background: linear-gradient(145deg,#49346c,#251d33); box-shadow: 0 24px 70px rgba(0,0,0,.55); text-align: center; overflow: auto; }
 .klatschen-held-dialog h2,
 .klatschen-held-dialog h3,
@@ -276,3 +278,20 @@ html.is-ipad-tablet .klatschen-next-button {
   from { transform: translate(var(--draw-x),var(--draw-y)) scale(var(--draw-scale)); }
   to { transform: none; }
 }
+
+/* Legacy themes share the secret-task geometry without changing their own
+   palettes, card art or modal paint. The card width drives instruction size. */
+html:is([data-theme-choice='neon'],[data-theme-choice='green']) #klatschen-game .klatschen-drawn-card:has(.klatschen-detective-open) {
+  container-type: inline-size;
+}
+html:is([data-theme-choice='neon'],[data-theme-choice='green']) #klatschen-game .klatschen-drawn-card:has(.klatschen-detective-open) .klatschen-drawn-front {
+  --card-content-gap: 4px; --card-symbol-size: clamp(32px,24cqw,65px); padding: clamp(8px,5cqw,16px);
+}
+html:is([data-theme-choice='neon'],[data-theme-choice='green']) #klatschen-game .klatschen-drawn-card:has(.klatschen-detective-open) .klatschen-detective-open {
+  min-height: 34px; height: auto; width: min(100%,190px); flex: 0 0 auto; padding: 6px 8px;
+  margin: 0; font-size: clamp(.72rem,6.2cqw,.9rem); line-height: 1.15;
+}
+html:is([data-theme-choice='neon'],[data-theme-choice='green']) #klatschen-game .klatschen-drawn-card:has(.klatschen-detective-open) .klatschen-drawn-front > p {
+  font-size:clamp(.75rem,6.6cqw,.95rem) !important;line-height:1.2;
+}
+html[data-theme-choice='neon'] #klatschen-game .klatschen-detective-dialog .game-button {width: 100%;}

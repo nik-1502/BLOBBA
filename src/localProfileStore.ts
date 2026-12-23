@@ -15,14 +15,18 @@ export function readLocalProfileStore(storage: ProfileStorage, validAvatarIds: R
     const storedProfiles = storage.getItem(PROFILE_STORAGE_KEY) ?? storage.getItem(PREVIOUS_PROFILE_STORAGE_KEY)
     if (storedProfiles && !storage.getItem(PROFILE_STORAGE_KEY)) storage.setItem(PROFILE_STORAGE_KEY, storedProfiles)
     const parsed = JSON.parse(storedProfiles ?? '') as Partial<ProfileStore>
+    const seenIds = new Set<string>()
     const profiles = Array.isArray(parsed.profiles)
-      ? parsed.profiles.filter((profile): profile is StoredProfile => Boolean(profile && typeof profile.id === 'string' && typeof profile.name === 'string'))
-        .map((profile) => ({ ...profile, avatarId: profile.avatarId && validAvatarIds.has(profile.avatarId) ? profile.avatarId : defaultAvatarId }))
+      ? parsed.profiles.filter((profile): profile is StoredProfile => {
+          if (!profile || typeof profile.id !== 'string' || !profile.id || typeof profile.name !== 'string' || seenIds.has(profile.id)) return false
+          seenIds.add(profile.id)
+          return true
+        }).map((profile) => ({ ...profile, avatarId: profile.avatarId && validAvatarIds.has(profile.avatarId) ? profile.avatarId : defaultAvatarId }))
       : []
     if (!profiles.length) return defaultStore()
     const activeProfileId = profiles.some((profile) => profile.id === parsed.activeProfileId) ? parsed.activeProfileId! : profiles[0]!.id
     const lastUsedProfileIds = Array.isArray(parsed.lastUsedProfileIds)
-      ? parsed.lastUsedProfileIds.filter((id): id is string => typeof id === 'string' && profiles.some((profile) => profile.id === id))
+      ? [...new Set(parsed.lastUsedProfileIds.filter((id): id is string => typeof id === 'string' && profiles.some((profile) => profile.id === id)))]
       : []
     return { profiles, activeProfileId, lastUsedProfileIds: lastUsedProfileIds.length ? lastUsedProfileIds : [activeProfileId] }
   } catch {
@@ -31,5 +35,10 @@ export function readLocalProfileStore(storage: ProfileStorage, validAvatarIds: R
 }
 
 export function saveLocalProfileStore(storage: ProfileStorage, store: ProfileStore) {
-  storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(store))
+  try {
+    storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(store))
+    return true
+  } catch {
+    return false
+  }
 }

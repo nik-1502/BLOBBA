@@ -1,4 +1,6 @@
+import { escapeHtml, safeColor, safeCount } from '../../safeMarkup.ts'
 import './klatschen.css'
+import { eligiblePartnerIndexes, nonEmptyDeck, unusedOrAll } from './gameplayGuards.ts'
 import { avatarDisplaySource, defaultProfileIconMarkup } from '../../profiles.ts'
 import { auroraCardIconMarkup, auroraIconBySymbol, isAuroraTheme } from '../../auroraArt.ts'
 import { reconcileAuroraBoard } from './auroraBoard.ts'
@@ -54,6 +56,7 @@ type KlatschenOptions = {
   localPlayerId?: string
   /** Hybrid devices may also take turns for slots that have no phone yet. */
   canControlPlayer?: (playerId: string) => boolean
+  actionsLocked?: () => boolean
   initialState?: KlatschenGameState | null
   onStateChange?: (state: KlatschenGameState) => void
   onLeave?: () => void
@@ -105,12 +108,9 @@ function takeUnusedPrompt(pool: LocalizedGamePrompt[], usedIds: string[]) {
   return document.documentElement.lang === 'en' ? prompt.en : prompt.de
 }
 
-function escapeHtml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;')
-}
 
 function playerNameColor(player: KlatschenPlayer) {
-  return `style="--player-name-color:${escapeHtml(player.avatarColor)}"`
+  return `style="--player-name-color:${safeColor(player.avatarColor)}"`
 }
 
 function partnerGroupDisplay(player: KlatschenPlayer) {
@@ -133,7 +133,7 @@ function partnerGroupDisplay(player: KlatschenPlayer) {
 function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
   const players = setups.map((player, index) => ({ ...player, name: player.name.trim() || defaultKlatschenPlayerName(index), id: player.id ?? `${index}-${player.name}`, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null }))
   const partnerCardCount = Math.max(0, players.length - 2)
-  const deck = klatschenCardGroups.flatMap(({ title, cards }) => {
+  const generatedDeck = klatschenCardGroups.flatMap(({ title, cards }) => {
     const defaultCount = title === 'Blobb-Partner' ? partnerCardCount : defaultKlatschenCardCount(title, cards.length)
     const count = Math.max(0, Math.min(12, options.cardCounts?.[title] ?? defaultCount))
     // Keep vote slots generic and choose the question at draw-time from the
@@ -142,6 +142,7 @@ function createState(setups: KlatschenPlayerSetup[]): KlatschenGameState {
     const randomizedCards = shuffle(cards)
     return Array.from({ length: count }, (_, index) => randomizedCards[index % randomizedCards.length]!.id)
   })
+  const deck = nonEmptyDeck(generatedDeck)
   return {
     phase: 'turn',
     players,
@@ -175,8 +176,9 @@ function canControl() {
 }
 
 function avatarMarkup(player: KlatschenPlayer, className = 'klatschen-avatar') {
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(options.canControlPlayer || options.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
-  return `<span class="${className} ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
+  const source = avatarDisplaySource(player.avatar, Boolean(options.canControlPlayer || options.localPlayerId))
+  const avatar = source ? `<img src="${escapeHtml(source)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  return `<span class="${className} ${source ? '' : 'is-default'}" style="--avatar-ring:${safeColor(player.avatarColor)}">${avatar}</span>`
 }
 
 function publish() {
@@ -207,7 +209,7 @@ function circleMarkup() {
 function playerTurnMarkup() {
   const player = currentPlayer()
   const nameSizeClass = player.name.length > 18 ? 'is-very-long' : player.name.length > 11 ? 'is-long' : ''
-  return `<div class="klatschen-turn"${isAuroraTheme() ? ` data-aurora-player-key="${escapeHtml(JSON.stringify([player.id, player.name, player.avatar, player.avatarColor]))}"` : ''} style="--current-player-color:${player.avatarColor}">${avatarMarkup(player)}<strong class="${nameSizeClass}">${escapeHtml(player.name)}</strong></div>`
+  return `<div class="klatschen-turn"${isAuroraTheme() ? ` data-aurora-player-key="${escapeHtml(JSON.stringify([player.id, player.name, player.avatar, player.avatarColor]))}"` : ''} style="--current-player-color:${safeColor(player.avatarColor)}">${avatarMarkup(player)}<strong class="${nameSizeClass}">${escapeHtml(player.name)}</strong></div>`
 }
 
 function heldCardLabel(card: KlatschenCard) {
@@ -470,12 +472,14 @@ function drawnCardMarkup(card: KlatschenCard) {
     : ''
   const detectiveDescription = card.id === 'green-detective' && player.detectiveTask
     ? `${card.description} Du hast ${player.detectiveTask.rounds} ${player.detectiveTask.rounds === 1 ? 'Runde' : 'Runden'} Zeit.`
-    : card.description
+    : card.id === 'clap-partner' && !eligiblePartnerIndexes(state.players, state.currentPlayerIndex).length
+      ? 'Du hast keinen freien Blobb-Partner mehr. Ziehe beim nächsten Zug wie gewohnt weiter.'
+      : card.description
   const copy = `${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}`
   // Aurora reserves a distinct text region; other designs retain exactly
   // their existing card structure and styling.
   const cardCopy = isAuroraTheme() ? `<div class="aurora-card-copy">${copy}</div>` : copy
-  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}${newCardClass}"${isAuroraTheme() ? ` data-aurora-draw-index="${state.drawIndex}"` : ''} style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${cardCopy}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
+  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}${newCardClass}"${isAuroraTheme() ? ` data-aurora-draw-index="${safeCount(state.drawIndex)}"` : ''} style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${cardCopy}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
 }
 
 function detectiveTaskDialogMarkup() {
@@ -486,12 +490,7 @@ function detectiveTaskDialogMarkup() {
 }
 
 function needsTarget(card: KlatschenCard) {
-  return card.id === 'clap-partner'
-}
-
-function targetMarkup(card: KlatschenCard) {
-  void card
-  return ''
+  return card.id === 'clap-partner' && eligiblePartnerIndexes(state.players, state.currentPlayerIndex).length > 0
 }
 
 function renderPartnerTargetScreen() {
@@ -510,7 +509,7 @@ function renderPrivateCardBack() {
   const settled = state.drawIndex <= lastAnimatedDrawIndex
   const backSymbol = usesIllustratedCards() ? '<span><i>B</i>B</span>' : ''
   const playerBehindCard = (document.documentElement.dataset.themeChoice === 'green' || isAuroraTheme()) ? `<div class="klatschen-center-controls">${playerTurnMarkup()}</div>` : ''
-  const back = `<article class="klatschen-drawn-card is-private-back" data-aurora-draw-index="${state.drawIndex}" aria-label="Verdeckte Karte" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back">${backSymbol}</div></div></article>`
+  const back = `<article class="klatschen-drawn-card is-private-back" data-aurora-draw-index="${safeCount(state.drawIndex)}" aria-label="Verdeckte Karte" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back">${backSymbol}</div></div></article>`
   return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${back}${playersButtonMarkup()}${heldCardsMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions"></div><button class="game-button primary klatschen-next-button" data-klatschen-action="wait" disabled>Warten auf ${escapeHtml(currentPlayer().name)}</button></section>`
 }
 
@@ -518,13 +517,13 @@ function renderCard() {
   if (!canControl()) return renderPrivateCardBack()
   const card = state.currentCardId ? klatschenCardMap.get(state.currentCardId) : undefined
   if (!card) return renderTurn()
-  if (card.id === 'clap-partner' && state.selectedTargetIndex === -1) return renderPartnerTargetScreen()
+  if (needsTarget(card) && state.selectedTargetIndex === -1) return renderPartnerTargetScreen()
   const revealDisabled = isAuroraTheme() && (performance.now() < auroraRevealUntil || state.openedDetectiveTask) ? ' disabled' : ''
   const nextButton = needsTarget(card)
     ? `<button class="game-button primary klatschen-next-button klatschen-partner-select-button" data-klatschen-action="choose-partner"${revealDisabled}>Partner wählen</button>`
     : `<button class="game-button primary klatschen-next-button" data-klatschen-action="next"${revealDisabled}>Weiter</button>`
   const playerBehindCard = (document.documentElement.dataset.themeChoice === 'green' || isAuroraTheme()) ? `<div class="klatschen-center-controls">${playerTurnMarkup()}</div>` : ''
-  return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${drawnCardMarkup(card)}${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions">${targetMarkup(card)}</div>${nextButton}${detectiveTaskDialogMarkup()}</section>`
+  return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${drawnCardMarkup(card)}${playersButtonMarkup()}${heldCardsMarkup()}${heldCardDialogMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions"></div>${nextButton}${detectiveTaskDialogMarkup()}</section>`
 }
 
 function renderFinished() {
@@ -622,7 +621,7 @@ function drawCard() {
   if (deckCardId === 'vote-random') {
     const voteCards = klatschenCardGroups.find(({ title }) => title === 'Abstimmung')?.cards ?? []
     const usedVoteCardIds = state.usedVoteCardIds ??= []
-    const availableVoteCards = voteCards.filter(({ id }) => !usedVoteCardIds.includes(id))
+    const availableVoteCards = unusedOrAll(voteCards, usedVoteCardIds)
     const selectedVoteCard = shuffle(availableVoteCards)[0]
     state.currentCardId = selectedVoteCard?.id ?? null
     if (selectedVoteCard) usedVoteCardIds.push(selectedVoteCard.id)
@@ -717,7 +716,7 @@ function startDealVisual(duration: number) {
         card.style.removeProperty('--deal-delay')
         card.style.removeProperty('--deal-card-duration')
       })
-      if (!state.detectiveReviewPending && !state.usedCardsReviewPending && canControl()) root?.querySelector<HTMLButtonElement>('.klatschen-draw-button')?.removeAttribute('disabled')
+      if (!state.detectiveReviewPending && !state.usedCardsReviewPending && canControl() && !options.actionsLocked?.()) root?.querySelector<HTMLButtonElement>('.klatschen-draw-button')?.removeAttribute('disabled')
     }, Math.ceil(totalDuration * 1000) + 20)
   })
 }
@@ -741,6 +740,8 @@ function playDealSequence() {
 
 function handleClick(event: Event) {
   const target = event.target as HTMLElement
+  const nav = target.closest<HTMLButtonElement>('button')
+  if (options.actionsLocked?.() && !['players','close-players','settings'].includes(nav?.dataset.klatschenAction ?? '') && nav?.dataset.action !== 'back') return
   if (target.classList.contains('klatschen-players-backdrop')) {
     playersDialogOpen = false
     render(); return
@@ -763,7 +764,7 @@ function handleClick(event: Event) {
   if (button.dataset.klatschenTarget !== undefined) return selectTarget(Number(button.dataset.klatschenTarget))
   const action = button.dataset.klatschenAction
   if (action === 'settings') { playSound('ui-click'); options.onSettings?.(); return }
-  if (action === 'detective-open' && canControl() && state.phase === 'card' && state.currentCardId === 'green-detective' && usesIllustratedCards()) {
+  if (action === 'detective-open' && canControl() && state.phase === 'card' && state.currentCardId === 'green-detective' && state.currentDetectiveTask) {
     state.openedDetectiveTask = true
     playSound('ui-click'); render(); publish(); return
   }
@@ -794,7 +795,7 @@ function handleClick(event: Event) {
   if (action === 'close-players') { playSound('ui-back'); playersDialogOpen = false; render(); return }
   if (action === 'draw') drawCard()
   if (action === 'next') nextTurn()
-  if (action === 'choose-partner' && canControl() && state.phase === 'card' && state.currentCardId === 'clap-partner') {
+  if (action === 'choose-partner' && canControl() && state.phase === 'card' && state.currentCardId === 'clap-partner' && eligiblePartnerIndexes(state.players, state.currentPlayerIndex).length > 0) {
     state.selectedTargetIndex = -1
     render(); publish()
   }
@@ -818,7 +819,7 @@ function handleClick(event: Event) {
 
 function applyControls() {
   if (!options.localPlayerId && !options.canControlPlayer) return
-  const canControlTurn = canControl()
+  const canControlTurn = canControl() && !options.actionsLocked?.()
   root?.querySelectorAll<HTMLButtonElement>('[data-klatschen-action], [data-klatschen-target], [data-klatschen-held]').forEach((button) => {
     if (canControlTurn) return
     if (button.dataset.klatschenAction === 'players' || button.dataset.klatschenAction === 'close-players' || button.dataset.klatschenAction === 'settings') return
@@ -980,6 +981,15 @@ function updateMiddleLayout() {
     avatar?.style.removeProperty('width')
     avatar?.style.removeProperty('height')
     root?.querySelector<HTMLElement>('.klatschen-turn')?.style.removeProperty('bottom')
+    if (isAuroraTheme() && window.matchMedia('(max-height: 620px)').matches) {
+      // Compact landscape reserves complete left/right regions in CSS.
+      // Keep card geometry responsive when rotating from a larger viewport.
+      root?.querySelector<HTMLElement>('.klatschen-turn')?.style.removeProperty('width')
+      root?.querySelector<HTMLElement>('.klatschen-drawn-card')?.style.removeProperty('width')
+      fitCurrentPlayerDisplay()
+      fitLandscapeCardText()
+      return
+    }
     fitCurrentPlayerDisplay()
     const screen = root?.querySelector<HTMLElement>('.klatschen-play-screen, .klatschen-card-screen')
     const turn = screen?.querySelector<HTMLElement>('.klatschen-turn')
@@ -1033,7 +1043,7 @@ function removeRevealedCardBack() {
     const finish = () => {
       root?.querySelector('.klatschen-drawn-back')?.remove()
       const button = root?.querySelector<HTMLButtonElement>('.klatschen-next-button')
-      if (button && canControl() && !state.openedDetectiveTask) button.disabled = false
+      if (button && canControl() && !options.actionsLocked?.() && !state.openedDetectiveTask) button.disabled = false
     }
     const remaining = Math.max(0, auroraRevealUntil - performance.now())
     if (remaining > 0) revealTimer = window.setTimeout(finish, remaining)
@@ -1067,7 +1077,7 @@ function render() {
   const reused = isAuroraTheme() && !isFinished && !dealAnimationActive
     && reconcileAuroraBoard(root, content, () => {
       const button = root?.querySelector<HTMLButtonElement>('.klatschen-draw-button')
-      if (button && state.phase === 'turn' && canControl() && !dealAnimationActive
+      if (button && state.phase === 'turn' && canControl() && !options.actionsLocked?.() && !dealAnimationActive
         && !state.detectiveReviewPending && !state.usedCardsReviewPending) button.disabled = false
     })
   if (reused) {

@@ -1,3 +1,5 @@
+import { escapeHtml, safeColor } from './safeMarkup.ts'
+import { decodeBlobbenSave, validOfflineBlobbenState } from './blobben-save.ts'
 import './style.css'
 import { isStandaloneApp, loadInitialTheme, saveWebAppTheme, type AppTheme } from './themePreference.ts'
 import { appLanguage, setAppLanguage, startLocalization } from './localization.ts'
@@ -24,12 +26,9 @@ import {
   onAuthChanged,
   onlineAvailable,
   removeOnlineMember,
-  repairOnlineBlobben,
   saveRemoteProfile,
-  signIn,
   signInAsGuest,
   signOut,
-  signUp,
   subscribeToGroup,
   updateOnlineGameState,
   type OnlineGroup,
@@ -96,7 +95,7 @@ document.addEventListener('dragstart', (event) => {
   if (event.target instanceof Element && event.target.closest('#app')) event.preventDefault()
 })
 
-document.addEventListener('click', (event) => {
+document.addEventListener('click', async (event) => {
   const target = event.target instanceof Element ? event.target : null
   const navButton = target?.closest<HTMLButtonElement>('[data-action="back"], [data-action="restart"], [data-klatschen-action="restart"], [data-klatschen-action="exit"]')
   const game = navButton?.closest('#busfahrer-game, #klatschen-game')
@@ -118,7 +117,7 @@ document.addEventListener('click', (event) => {
     return
   }
   playSound('ui-back')
-  if (setupMode === 'online' && onlineGroup.groupId) void leaveCurrentOnlineGroup()
+  if (setupMode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return
   void navigateWithHorizontalSlide(targetHash, 'back')
 }, true)
 
@@ -137,14 +136,14 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   const confirm = backdrop.querySelector<HTMLButtonElement>('[data-leave-confirm]')!
   const close = () => { backdrop.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }) }
   cancel.addEventListener('click', () => { playSound('ui-back'); close() })
-  confirm.addEventListener('click', () => {
+  confirm.addEventListener('click', async () => {
     backdrop.remove()
     if (!isExit && activeGame === 'klatschen') {
       restartBlobbenInPlace()
       return
     }
     playSound('ui-back')
-    if (setupMode === 'online' && onlineGroup.groupId) void leaveCurrentOnlineGroup()
+    if (setupMode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return
     void navigateWithHorizontalSlide(targetHash, 'back')
   })
   backdrop.addEventListener('keydown', (event) => {
@@ -172,7 +171,7 @@ function showBlobbenExitMenu(trigger: HTMLButtonElement) {
   const close = () => { backdrop.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }) }
   backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.addEventListener('click', close)
   backdrop.querySelector<HTMLButtonElement>('[data-blobben-restart]')!.addEventListener('click', () => { backdrop.remove(); restartBlobbenInPlace() })
-  backdrop.querySelector<HTMLButtonElement>('[data-blobben-exit]')!.addEventListener('click', () => { backdrop.remove(); playSound('ui-back'); if (setupMode === 'online' && onlineGroup.groupId) void leaveCurrentOnlineGroup(); void navigateWithHorizontalSlide('', 'back') })
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-exit]')!.addEventListener('click', async () => { backdrop.remove(); playSound('ui-back'); if (setupMode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return; void navigateWithHorizontalSlide('', 'back') })
   backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); close() } else trapBlobbenMenuFocus(event, backdrop) })
   backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.focus({ preventScroll: true })
 }
@@ -191,12 +190,13 @@ function usedCardReviewSettingMarkup(checked: boolean, attribute: 'data-blobben-
   return `<label class="blobben-used-card-setting"><span><strong>Abfrage genutzter Aktionskarten</strong><small>Nach jedem Spielerzug fragen, ob gehaltene Karten bereits benutzt wurden.</small></span><input type="checkbox" ${attribute} ${checked ? 'checked' : ''}><i aria-hidden="true"></i></label>`
 }
 
-function hybridSlotButton(player: OnlineSlot, attribute: 'data-hybrid-host-slot' | 'data-hybrid-offline-slot' | 'data-claim-online-slot', caption: string, disabled = false) {
-  const avatar = player.avatar
-    ? `<img src="${escapeHtml(avatarDisplaySource(player.avatar, setupMode === 'online'))}" alt="">`
+function hybridSlotButton(player: OnlineSlot, attribute: 'data-hybrid-host-slot' | 'data-hybrid-offline-slot' | 'data-hybrid-disconnect-slot' | 'data-claim-online-slot', caption: string, disabled = false) {
+  const source = avatarDisplaySource(player.avatar, setupMode === 'online')
+  const avatar = source
+    ? `<img src="${escapeHtml(source)}" alt="">`
     : '<span aria-hidden="true">●</span>'
   return `<button class="game-button hybrid-slot" type="button" ${attribute}="${escapeHtml(player.id)}" ${disabled ? 'disabled' : ''}>
-    <span class="hybrid-slot-avatar" style="--slot-avatar-color:${escapeHtml(player.avatarColor)}">${avatar}</span>
+    <span class="hybrid-slot-avatar" style="--slot-avatar-color:${safeColor(player.avatarColor)}">${avatar}</span>
     <span class="hybrid-slot-text"><strong>${escapeHtml(player.name)}</strong><small>${escapeHtml(caption)}</small></span>
     <span class="hybrid-slot-arrow" aria-hidden="true">›</span>
   </button>`
@@ -259,19 +259,25 @@ async function moveCurrentBlobbenOnline(slotId: string) {
 }
 
 function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
+  if (setupMode === 'online' && onlineGroup.groupId && onlineActionsLocked()) {
+    showHybridNotice('Der Spielstand wird synchronisiert. Bitte warte kurz.')
+    return
+  }
   if (app.querySelector('.blobben-settings-backdrop')) return
   const game = app.querySelector<HTMLElement>('#klatschen-game')
   if (!game) return
   const trigger = game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]')
   const backdrop = document.createElement('div')
   backdrop.className = 'game-leave-backdrop blobben-game-menu blobben-settings-backdrop'
-  let view: 'menu' | 'players' | 'online-switch' | 'offline-switch' | 'invite' = initialView
+  let view: 'menu' | 'players' | 'online-switch' | 'offline-switch' | 'invite' | 'disconnect' = initialView
+  let disconnectSlotId: string | null = null
+  let disconnectBusy = false
   let draftPlayers: KlatschenPlayer[] = []
   let editingAvatarId: string | null = null
   let error = ''
   let draftUsedReview = localStorage.getItem('blobba-blobben-used-card-review') !== 'false'
   const isOnline = setupMode === 'online' && Boolean(onlineGroup.groupId)
-  const close = () => { if (onlineSwitching) return; backdrop.remove(); (trigger?.isConnected ? trigger : game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]'))?.focus({ preventScroll: true }) }
+  const close = () => { if (onlineSwitching || disconnectBusy) return; backdrop.remove(); (trigger?.isConnected ? trigger : game.querySelector<HTMLButtonElement>('[data-klatschen-action="settings"]'))?.focus({ preventScroll: true }) }
   const applyUsedReview = () => {
     localStorage.setItem('blobba-blobben-used-card-review', String(draftUsedReview))
     if (draftUsedReview) return
@@ -317,12 +323,18 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
         <p class="blobben-menu-hint">${free.length ? `${free.length} freie Spieler: ${escapeHtml(free.map((p) => p.name).join(', '))}` : 'Alle Spieler sind bereits verbunden.'}</p>
         ${error ? `<p role="status">${escapeHtml(error)}</p>` : ''}
         <button class="game-button" type="button" data-menu-view="menu">Zurück</button>`
+    } else if (view === 'disconnect' && isOnline) {
+      const player = getKlatschenState().players.find(item => item.id === disconnectSlotId)
+      content = `<h2 id="blobben-settings-title">Handy trennen?</h2><p>${escapeHtml(player?.name ?? 'Dieser Spieler')} bleibt in der Partie. Bis das Handy sich erneut verbindet, übernimmt der Host den Spieler und seine Karten.</p>
+        ${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}
+        <div class="blobben-menu-actions"><button class="game-button primary" type="button" data-hybrid-disconnect-confirm ${disconnectBusy ? 'disabled' : ''}>Handy trennen</button><button class="game-button" type="button" data-menu-view="players" ${disconnectBusy ? 'disabled' : ''}>Abbrechen</button></div>`
     } else if (isOnline) {
       const current = getKlatschenState()
       content = `<h2 id="blobben-settings-title">Mitspieler</h2><div class="hybrid-slot-list">${current.players.map((player) => {
         const owner = onlineGroup.members.find((member) => memberSlotId(member) === player.id)
-        return hybridSlotButton(player, 'data-hybrid-host-slot', owner ? 'Mit Handy verbunden' : 'Noch frei · Host-Handy', true)
-      }).join('')}</div><div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="invite">Mitspieler einladen</button><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
+        const canDisconnect = onlineGroup.isHost && Boolean(owner && !owner.is_host && owner.user_id !== currentUser()?.id && onlineGroup.status === 'playing')
+        return hybridSlotButton(player, 'data-hybrid-disconnect-slot', owner ? (canDisconnect ? 'Mit Handy verbunden · Trennen' : 'Mit Handy verbunden') : 'Noch frei · Host-Handy', !canDisconnect)
+      }).join('')}</div>${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions"><button type="button" class="game-button primary" data-menu-view="invite">Mitspieler einladen</button><button type="button" class="game-button" data-menu-view="menu">Zurück</button></div>`
     } else {
       const current = getKlatschenState()
       const currentId = current.players[current.currentPlayerIndex]?.id
@@ -344,6 +356,42 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
     if (button.hasAttribute('data-menu-restart')) {
       close()
       showGameLeaveConfirmation(trigger ?? button, false, 'klatschen-menu')
+      return
+    }
+    if (button.dataset.hybridDisconnectSlot !== undefined) {
+      if (!onlineGroup.isHost || disconnectBusy) return
+      disconnectSlotId = button.dataset.hybridDisconnectSlot
+      error = ''
+      view = 'disconnect'
+      draw()
+      return
+    }
+    if (button.hasAttribute('data-hybrid-disconnect-confirm')) {
+      const groupId = onlineGroup.groupId
+      const member = onlineGroup.members.find(item => memberSlotId(item) === disconnectSlotId)
+      if (!groupId || !member || !onlineGroup.isHost || member.is_host || member.user_id === currentUser()?.id || onlineGroup.status !== 'playing' || disconnectBusy) {
+        error = 'Dieses Handy ist nicht mehr verbunden.'
+        view = 'players'
+        draw()
+        return
+      }
+      disconnectBusy = true
+      draw()
+      void (async () => {
+        try {
+          await onlineWriteQueue
+          await removeOnlineMember(groupId, member.user_id)
+          await refreshOnlineGroup()
+          error = ''
+          view = 'players'
+        } catch (cause) {
+          console.warn('[Online] Handy konnte nicht getrennt werden.', cause)
+          error = 'Das Handy konnte nicht getrennt werden. Versuche es erneut.'
+        } finally {
+          disconnectBusy = false
+          if (backdrop.isConnected) draw()
+        }
+      })()
       return
     }
     if (button.dataset.hybridHostSlot !== undefined) {
@@ -494,7 +542,6 @@ type ProfileEditorContext = { mode: 'primary' | 'new-player' | 'edit-player'; pr
 type SetupMode = 'offline' | 'online'
 type GameKey = 'busfahrer' | 'klatschen'
 type OnlineModal = 'create' | 'join' | 'invite' | 'guest-avatar' | 'claim-slot' | null
-type AuthModal = 'login' | 'register' | null
 type SetupUtilityModal = 'info' | 'rules' | null
 type BusfahrerDifficulty = 'locker' | 'standard' | 'hart'
 type CardPresetId = 'relaxed' | 'classic' | 'party' | 'chaos'
@@ -505,6 +552,10 @@ type SharedGameState = BusfahrerGameState | KlatschenGameState
 type OnlineGroupState = { joined: boolean; isHost: boolean; isHybrid: boolean; inviteCode: string; groupId: string | null; gameKey: GameKey; status: 'lobby' | 'playing' | 'finished'; players: SetupPlayer[]; members: OnlineMember[]; gameState: SharedGameState | null }
 
 let unmountCurrentPage: (() => void) | undefined
+const localProfileStorage = {
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => localStorage.setItem(key, value),
+}
 let profileStore = loadProfileStore()
 let players = suggestedPlayers()
 let gamePlayerSnapshot: SetupPlayer[] = []
@@ -534,8 +585,6 @@ let setupRulesSnapshot: { difficulty: BusfahrerDifficulty; cardCounts: Record<st
 let activeOnlineModal: OnlineModal = null
 let onlineGroup: OnlineGroupState = { joined: false, isHost: false, isHybrid: false, inviteCode: 'BLOBBA-724', groupId: null, gameKey: 'busfahrer', status: 'lobby', players: [], members: [], gameState: null }
 let authSession: Session | null = null
-let authModal: AuthModal = null
-let authNotice = ''
 let onlineUnsubscribe: (() => void) | undefined
 let pendingInviteCode: string | null = null
 let onlineNotice = ''
@@ -548,6 +597,9 @@ let onlineStarting = false
 let onlineRefreshing = false
 let onlineWriteQueue = Promise.resolve()
 let onlinePendingWrites = 0
+let onlineNeedsResync = false
+let onlineWriteRevision = 0
+let onlineLeaving = false
 let authSubmitting = false
 let authStateLoaded = false
 const ONLINE_AUTH_RETURN_KEY = 'blobba.online.auth-return.v1'
@@ -1292,11 +1344,11 @@ function createId() {
 }
 
 function loadProfileStore(): ProfileStore {
-  return readLocalProfileStore(localStorage, new Set(avatarOptions.map((avatar) => avatar.id)), DEFAULT_AVATAR_ID, createId)
+  return readLocalProfileStore(localProfileStorage, new Set(avatarOptions.map((avatar) => avatar.id)), DEFAULT_AVATAR_ID, createId)
 }
 
 function saveProfileStore() {
-  saveLocalProfileStore(localStorage, profileStore)
+  return saveLocalProfileStore(localProfileStorage, profileStore)
 }
 
 function activeProfile() {
@@ -1429,15 +1481,73 @@ function rememberOnlineRoom(group: OnlineGroup | null) {
   } catch { /* A shared invite can also be reopened directly. */ }
 }
 
-function restoreOnlineRoomRoute() {
+function rememberedRoomRoute(): string | null {
   try {
-    const roomRoute = sessionStorage.getItem(ONLINE_ROOM_RESUME_KEY)
-    const game = window.location.hash.split('?')[0]
-    if (roomRoute && /^#(?:klatschen|busfahrer)-online\?invite=[A-Za-z0-9-]+$/.test(roomRoute)
-        && (game === '#klatschen' || game === '#busfahrer') && roomRoute.startsWith(`${game}-online?`)) {
-      history.replaceState(null, '', roomRoute)
+    const route = sessionStorage.getItem(ONLINE_ROOM_RESUME_KEY)
+    return route && /^#(?:klatschen|busfahrer)-online\?invite=[A-Za-z0-9-]+$/.test(route) ? route : null
+  } catch { return null }
+}
+
+function restoreOnlineRoomRoute() {
+  const roomRoute = rememberedRoomRoute()
+  const game = window.location.hash.split('?')[0]
+  if (roomRoute && (game === '#klatschen' || game === '#busfahrer') && roomRoute.startsWith(`${game}-online?`)) {
+    history.replaceState(null, '', roomRoute)
+  }
+}
+
+function showMissingOnlineMembership(code: string, details: OnlineInvitation, notice: string) {
+  clearCurrentOnlineGroup()
+  closeBlobbenMenu()
+  activeGame = details.game_key === 'klatschen' ? 'klatschen' : 'busfahrer'
+  setupMode = 'online'
+  pendingInviteCode = code
+  pendingSlotInvitation = { code, details }
+  activeOnlineModal = details.status === 'playing' && details.is_hybrid ? 'claim-slot' : null
+  onlineNotice = notice
+  const route = `#${activeGame}-online?invite=${encodeURIComponent(code)}`
+  if (window.location.hash === route) renderPage()
+  else window.location.hash = route
+}
+
+async function restoreRememberedOnlineRoom(): Promise<boolean> {
+  const route = rememberedRoomRoute()
+  if (!route || route !== window.location.hash || !currentUser() || onlineGroup.groupId) return false
+  const code = new URLSearchParams(route.split('?')[1]).get('invite')
+  if (!code) return false
+  onlineJoining = true
+  onlineNotice = 'Spielstand wird wiederhergestellt …'
+  renderModeMenu()
+  try {
+    const details = await fetchOnlineInvitation(code)
+    if (window.location.hash !== route) return false
+    if (!details.own_slot_id || !details.group_id) {
+      showMissingOnlineMembership(code, details, 'Dieses Gerät ist nicht mehr mit der Gruppe verbunden. Du kannst einen freien Spieler auswählen.')
+      return true
     }
-  } catch { /* The original URL remains usable. */ }
+    const snapshot = await fetchGroupSnapshot(details.group_id)
+    if (window.location.hash !== route) return false
+    setupMode = 'online'
+    pendingInviteCode = null
+    pendingSlotInvitation = null
+    activeOnlineModal = null
+    onlineNotice = ''
+    applyOnlineSnapshot(snapshot.group, snapshot.members, false)
+    subscribeCurrentGroup()
+    if (await handleOfflineTransfer(snapshot.group)) return true
+    if (snapshot.group.status === 'finished') {
+      clearCurrentOnlineGroup()
+      onlineNotice = 'Diese Partie ist beendet.'
+    }
+    return true
+  } catch (error) {
+    console.warn('[Online] Wiederherstellung fehlgeschlagen.', error)
+    onlineNotice = 'Die Gruppe konnte nicht wiederhergestellt werden. Du kannst es erneut versuchen.'
+    return false
+  } finally {
+    onlineJoining = false
+    if (window.location.hash === route) renderModeMenu()
+  }
 }
 
 function setupPlayerFromMember(member: OnlineMember): SetupPlayer {
@@ -1454,7 +1564,7 @@ function setupPlayerFromMember(member: OnlineMember): SetupPlayer {
 function rosterFromBlobbenState(state: KlatschenGameState): SetupPlayer[] {
   return state.players.map((player) => ({
     id: player.id, profileId: player.id, name: player.name,
-    avatarId: avatarOptions.find((option) => option.src === player.avatar)?.id ?? null,
+    avatarId: avatarOptions.find((option) => option.src === avatarDisplaySource(player.avatar, true))?.id ?? null,
     avatar: player.avatar, avatarColor: player.avatarColor,
   }))
 }
@@ -1512,14 +1622,9 @@ function reconcileDepartedPlayers() {
   // on the host's phone; it must never be treated as a departed player.
   if (!onlineGroup.isHost || onlineGroup.isHybrid || !onlineGroup.groupId || !onlineGroup.gameState || onlineGroup.status !== 'playing') return
   const memberIds = new Set(onlineGroup.members.map((member) => member.user_id))
-  if ('players' in onlineGroup.gameState) {
-    const previousPlayers = onlineGroup.gameState.players
-    const nextPlayers = previousPlayers.filter((player) => memberIds.has(player.id))
-    if (nextPlayers.length === previousPlayers.length || !nextPlayers.length) return
-    const groupId = onlineGroup.groupId
-    void repairOnlineBlobben(groupId).then(refreshOnlineGroup).catch(console.warn)
-    return
-  }
+  // The backend preserves every started Blobben slot and lets the host
+  // control unclaimed players; only Busfahrer repairs the departing roster.
+  if ('players' in onlineGroup.gameState) return
   const previousPlayers = onlineGroup.gameState.gamePlayers
   const nextPlayers = previousPlayers.filter((player) => memberIds.has(player.id))
   if (nextPlayers.length === previousPlayers.length || !nextPlayers.length) return
@@ -1548,10 +1653,21 @@ function localPlayerIsCurrent(state: SharedGameState) {
   return Boolean(actor && canControlOnlineSlot(actor))
 }
 
+function onlineActionsLocked() {
+  return onlinePendingWrites > 0 || onlineNeedsResync || onlineLeaving || onlineStarting || onlineSwitching
+}
+
+function lockRenderedOnlineActions() {
+  app.querySelectorAll<HTMLButtonElement>('#klatschen-game button, #busfahrer-game button').forEach(button => {
+    if (button.dataset.action === 'back' || ['players','close-players','settings'].includes(button.dataset.klatschenAction ?? '')) return
+    button.disabled = true
+  })
+}
+
 function queueOnlineState(nextState: SharedGameState, status: OnlineGroup['status']) {
   const groupId = onlineGroup.groupId
   const user = currentUser()
-  if (!groupId || !user || onlineStarting || onlineSwitching) return
+  if (!groupId || !user || onlineStarting || onlineSwitching || onlineNeedsResync || onlineLeaving) return
   const previous = onlineGroup.gameState
   // Check the actor on the OLD turn before the card moves to another slot.
   // The host may also initiate a real game restart, not arbitrarily advance
@@ -1565,36 +1681,68 @@ function queueOnlineState(nextState: SharedGameState, status: OnlineGroup['statu
   onlineGroup.gameState = snapshot
   onlineGroup.status = status
   onlinePendingWrites++
+  onlineWriteRevision++
+  lockRenderedOnlineActions()
   onlineWriteQueue = onlineWriteQueue.then(async () => {
-    if (onlineGroup.groupId !== groupId) return
+    if (onlineGroup.groupId !== groupId || onlineNeedsResync) return
     await updateOnlineGameState(groupId, snapshot, status)
   }).catch((error) => {
     console.error('[Online] Spielstand konnte nicht synchronisiert werden.', error)
-    onlineNotice = 'Verbindung unterbrochen. Der Spielstand wird neu geladen.'
+    if (onlineGroup.groupId === groupId) {
+      onlineNeedsResync = true
+      onlineNotice = 'Verbindung unterbrochen. Der Spielstand wird neu geladen.'
+      showHybridNotice(onlineNotice)
+    }
   }).finally(() => {
     onlinePendingWrites--
-    if (onlinePendingWrites === 0 && onlineGroup.groupId === groupId) void refreshOnlineGroup()
+    if (onlinePendingWrites === 0 && onlineGroup.groupId === groupId) {
+      onlineNeedsResync = true
+      void refreshOnlineGroup()
+    }
   })
 }
 
 async function refreshOnlineGroup() {
   const groupId = onlineGroup.groupId
-  if (!groupId || onlineRefreshing || onlineStarting || onlineSwitching || onlinePendingWrites) return
+  if (!groupId || onlineRefreshing || onlineStarting || onlineSwitching || onlinePendingWrites || onlineLeaving) return
+  const revision = onlineWriteRevision
+  let stale = false
   onlineRefreshing = true
   try {
     const snapshot = await fetchGroupSnapshot(groupId)
-    if (onlineGroup.groupId !== groupId || onlineStarting || onlineSwitching || onlinePendingWrites) return
+    if (onlineGroup.groupId !== groupId || onlineStarting || onlineSwitching || onlinePendingWrites || onlineLeaving) return
+    if (revision !== onlineWriteRevision) { stale = true; return }
     if (await handleOfflineTransfer(snapshot.group)) return
     const changed = onlineGroup.status !== snapshot.group.status
       || JSON.stringify(onlineGroup.members) !== JSON.stringify(snapshot.members)
       || JSON.stringify(onlineGroup.gameState) !== JSON.stringify(snapshot.group.game_state)
-    applyOnlineSnapshot(snapshot.group, snapshot.members)
+    const unlock = onlineNeedsResync
+    onlineNeedsResync = false
+    if (onlineNotice === 'Verbindung unterbrochen. Der Spielstand wird neu geladen.') onlineNotice = ''
+    applyOnlineSnapshot(snapshot.group, snapshot.members, !unlock)
+    if (unlock && setupMode === 'online' && window.location.hash === `#${activeGame}` && onlineGroup.gameState) {
+      if ('players' in onlineGroup.gameState) applyKlatschenState(onlineGroup.gameState)
+      else applyBusfahrerState(onlineGroup.gameState)
+    }
     const route = window.location.hash.split('?')[0]
     if (changed && !activeOnlineModal && (route === `#${activeGame}-online` || (setupMode === 'online' && route === `#${activeGame}-menu`))) renderModeMenu()
   } catch (error) {
     if (onlineGroup.groupId !== groupId) return
     console.warn('[Online] Gruppe konnte nicht aktualisiert werden.', error)
-  } finally { onlineRefreshing = false }
+    const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+    if (message.includes('Kein Zugriff') && currentUser() && onlineGroup.inviteCode && !onlineLeaving) {
+      const code = onlineGroup.inviteCode
+      try {
+        const details = await fetchOnlineInvitation(code)
+        if (onlineGroup.groupId === groupId && details.group_id === groupId && !details.own_slot_id && !onlineLeaving) {
+          showMissingOnlineMembership(code, details, 'Dein Handy wurde von der Gruppe getrennt. Der Spieler bleibt im Spiel.')
+        }
+      } catch (checkError) { console.warn('[Online] Mitgliedschaft konnte nicht geprüft werden.', checkError) }
+    }
+  } finally {
+    onlineRefreshing = false
+    if (stale && onlineGroup.groupId === groupId) void refreshOnlineGroup()
+  }
 }
 
 function subscribeCurrentGroup() {
@@ -1609,6 +1757,7 @@ function clearCurrentOnlineGroup() {
   pendingInviteCode = null
   pendingSlotInvitation = null
   onlineIdentityDraft = null
+  onlineNeedsResync = false
   rememberOnlineRoom(null)
 }
 
@@ -1621,12 +1770,11 @@ async function handleOfflineTransfer(group: OnlineGroup) {
   if (mine) {
     offlineTransferInProgress = true
     try {
-      const received = await takeOfflineGame(group.id) as KlatschenGameState
-      if (!received || !Array.isArray(received.players) || !Array.isArray(received.deck)
-          || received.deck.includes('hidden')) throw new Error('Der vollständige Spielstand wurde noch nicht geladen.')
-      // Store before leaving the room, so an interrupted navigation does not
-      // lose the transferred game.
-      saveBlobbenGame(received, true)
+      const received = await takeOfflineGame(group.id)
+      if (!validOfflineBlobbenState(received)) throw new Error('Der vollständige Spielstand wurde noch nicht geladen.')
+      // Never discard the server recovery route until the full offline save
+      // actually exists on the target device.
+      if (!saveBlobbenGame(received, true)) throw new Error('Der Spielstand konnte auf diesem Gerät nicht gespeichert werden.')
       clearCurrentOnlineGroup()
       setupMode = 'offline'
       activeGame = 'klatschen'
@@ -1665,13 +1813,28 @@ function showHybridNotice(message: string) {
   window.setTimeout(() => toast.remove(), 6000)
 }
 
-async function leaveCurrentOnlineGroup() {
+async function leaveCurrentOnlineGroup(): Promise<boolean> {
   const userId = currentUser()?.id
   const groupId = onlineGroup.groupId
-  if (!userId || !groupId) return
-  clearCurrentOnlineGroup()
-  try { await leaveOnlineGroup(groupId, userId) }
-  catch (error) { console.warn('[Online] Gruppe konnte nicht verlassen werden.', error) }
+  if (!userId || !groupId) return true
+  if (onlineLeaving) return false
+  onlineLeaving = true
+  lockRenderedOnlineActions()
+  try {
+    await onlineWriteQueue
+    await leaveOnlineGroup(groupId, userId)
+    if (onlineGroup.groupId === groupId) clearCurrentOnlineGroup()
+    return true
+  } catch (error) {
+    console.warn('[Online] Gruppe konnte nicht verlassen werden.', error)
+    onlineNotice = 'Gruppe konnte nicht verlassen werden. Bitte versuche es erneut.'
+    showHybridNotice(onlineNotice)
+    onlineNeedsResync = true
+    return false
+  } finally {
+    onlineLeaving = false
+    if (onlineGroup.groupId === groupId) void refreshOnlineGroup()
+  }
 }
 
 async function syncRemoteProfile() {
@@ -1716,16 +1879,14 @@ async function loadAuthState() {
   } catch (error) {
     console.warn('[Auth] Konto konnte nicht geladen werden.', error)
   } finally { authStateLoaded = true }
+  if (await restoreRememberedOnlineRoom()) return
   if (returnRoute && returnRoute !== window.location.hash) window.location.hash = returnRoute
   else renderPage()
 }
 
-function escapeHtml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;')
-}
 
 function playerAvatarMarkup(player: Pick<SetupPlayer, 'avatarId' | 'name' | 'avatarColor'>, className = 'player-avatar') {
-  return `<span class="${className} ${player.avatarId ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatarVisualMarkup(player.avatarId, `Profilbild von ${escapeHtml(player.name)}`, setupMode === 'online' && className !== 'profile-card-avatar')}</span>`
+  return `<span class="${className} ${player.avatarId ? '' : 'is-default'}" style="--avatar-ring:${safeColor(player.avatarColor)}">${avatarVisualMarkup(player.avatarId, `Profilbild von ${player.name}`, setupMode === 'online' && className !== 'profile-card-avatar')}</span>`
 }
 
 function gameTitle() {
@@ -1832,35 +1993,36 @@ function saveBlobbenGame(state: KlatschenGameState, forceTransfer = false) {
     const freshTransfer = state.drawIndex <= 0 && (forceTransfer || Boolean(prior?.freshTransfer && JSON.stringify(prior.state?.deck) === JSON.stringify(state.deck)))
     if (state.phase === 'finished' || (state.drawIndex <= 0 && !freshTransfer)) {
       localStorage.removeItem(BLOBBEN_SAVE_KEY)
-      return
+      return true
     }
-    const avatarIds = state.players.map((player) => avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null)
+    const avatarIds = state.players.map((player) => avatarOptions.find((avatar) => avatar.src === avatarDisplaySource(player.avatar, true))?.id ?? null)
     localStorage.setItem(BLOBBEN_SAVE_KEY, JSON.stringify({ state, avatarIds, freshTransfer }))
+    return true
   } catch {
     // Storage can be unavailable or full; the current game remains playable.
+    return false
   }
 }
 
 function loadBlobbenGame(): KlatschenGameState | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(BLOBBEN_SAVE_KEY) ?? 'null') as { state?: KlatschenGameState; avatarIds?: (string | null)[]; freshTransfer?: boolean } | null
-    const state = saved?.state
-    if (!state || !['rule', 'turn', 'card'].includes(state.phase) || !Array.isArray(state.players) || !state.players.length || !Array.isArray(state.deck) || !Array.isArray(state.remainingSlots) || !Number.isInteger(state.currentPlayerIndex) || !state.players[state.currentPlayerIndex] || !Number.isInteger(state.drawIndex) || !state.players.every((player) => typeof player.id === 'string' && typeof player.name === 'string' && typeof player.avatarColor === 'string' && typeof player.avatar === 'string')) return null
-    if (state.drawIndex <= 0 && !saved?.freshTransfer) {
-      localStorage.removeItem(BLOBBEN_SAVE_KEY)
-      return null
-    }
-    state.players.forEach((player, index) => {
-      const avatarId = saved?.avatarIds?.[index]
+    const saved = decodeBlobbenSave(localStorage.getItem(BLOBBEN_SAVE_KEY))
+    if (!saved) return null
+    saved.state.players.forEach((player, index) => {
+      const avatarId = saved.avatarIds[index]
       if (avatarId && avatarSource(avatarId)) player.avatar = avatarSource(avatarId)
     })
-    return state
+    return saved.state
   } catch {
     return null
   }
 }
 
 function restartBlobbenInPlace() {
+  if (setupMode === 'online' && onlineGroup.groupId && onlineActionsLocked()) {
+    showHybridNotice('Der Spielstand wird synchronisiert. Bitte warte kurz.')
+    return
+  }
   localStorage.removeItem(BLOBBEN_SAVE_KEY)
   resumeBlobbenState = null
   blobbenResumeDismissed = true
@@ -1932,6 +2094,7 @@ function renderPage() {
       difficulty: busfahrerDifficulty,
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       localPlayerId: authSession?.user.id,
+      actionsLocked: onlineActionsLocked,
       initialState: onlineGroup.gameState && 'gamePlayers' in onlineGroup.gameState ? onlineGroup.gameState : null,
       onStateChange: (state) => { queueOnlineState(state, state.phase === 'final' ? 'finished' : 'playing') },
       onLeave: () => { void leaveCurrentOnlineGroup() },
@@ -1958,6 +2121,7 @@ function renderPage() {
       ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); blobbenResumeDismissed = true; resumeBlobbenState = null } } : {}),
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       canControlPlayer: canControlOnlineSlot,
+      actionsLocked: onlineActionsLocked,
       initialState: onlineGroup.gameState && 'players' in onlineGroup.gameState ? onlineGroup.gameState : null,
       onStateChange: (state) => { queueOnlineState(state, state.phase === 'finished' ? 'finished' : 'playing') },
       onLeave: () => { void leaveCurrentOnlineGroup() },
@@ -2680,9 +2844,9 @@ function renderOnlineSetupContent() {
 }
 
 function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boolean; canRemove: boolean; inGame?: boolean; lockedPlayerId?: string; reorderLockedId?: string; sortable?: boolean }) {
-  return `<div class="player-table" role="list">${playerList.map((player, index) => `<div class="player-row" role="listitem" data-player-row="${player.id}">
+  return `<div class="player-table" role="list">${playerList.map((player, index) => `<div class="player-row" role="listitem" data-player-row="${escapeHtml(player.id)}">
     ${options.editable
-      ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${player.id}" aria-label="Profilbild von ${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
+      ? `<button class="player-avatar-trigger" type="button" data-edit-player-avatar="${escapeHtml(player.id)}" aria-label="Profilbild von ${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} ändern" title="Profilbild ändern">${playerAvatarMarkup(player)}</button>`
       : playerAvatarMarkup(player)}
     ${options.editable
       ? options.sortable ? `<div class="player-name-with-handle">${playerNameInputMarkup(player, index, options.inGame)}<button type="button" class="player-reorder-handle" data-player-reorder aria-label="${escapeHtml(player.name.trim() || defaultPlayerName(index + 1))} verschieben" title="Gedrückt halten und verschieben" ${player.id === options.reorderLockedId ? 'disabled' : ''}><svg class="player-reorder-dots" viewBox="0 0 16 22" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="11" cy="5" r="2"/><circle cx="5" cy="11" r="2"/><circle cx="11" cy="11" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="11" cy="17" r="2"/></svg></button></div>` : playerNameInputMarkup(player, index, options.inGame)
@@ -2692,7 +2856,7 @@ function renderPlayerTable(playerList: SetupPlayer[], options: { editable: boole
 }
 
 function removePlayerButtonMarkup(playerId: string, disabled: boolean) {
-  return `<button class="player-remove" type="button" data-remove-player="${playerId}" aria-label="Spieler entfernen" title="Spieler entfernen" ${disabled ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"></path></svg></button>`
+  return `<button class="player-remove" type="button" data-remove-player="${escapeHtml(playerId)}" aria-label="Spieler entfernen" title="Spieler entfernen" ${disabled ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"></path></svg></button>`
 }
 
 function renderPlayerAvatarEditor() {
@@ -2716,7 +2880,7 @@ function renderPlayerAvatarEditorMarkup(player: SetupPlayer) {
 
 function playerNameInputMarkup(player: SetupPlayer, index: number, inGame = false) {
   const safeId = player.id.replace(/[^a-zA-Z0-9_-]/g, '-')
-  return `<input class="player-entry-input${inGame ? ' is-active-player-input' : ''}" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${player.id}" value="${escapeHtml(player.name.trim() ? player.name : defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${inGame || activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
+  return `<input class="player-entry-input${inGame ? ' is-active-player-input' : ''}" id="blobba-entry-${safeId}" name="blobba-entry" type="text" data-player-entry="${escapeHtml(player.id)}" value="${escapeHtml(player.name.trim() ? player.name : defaultPlayerName(index + 1))}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" tabindex="${inGame || activePlayerInputId === player.id ? '0' : '-1'}" aria-label="Spieler ${index + 1} bearbeiten">`
 }
 
 function renderOnlineModal() {
@@ -2777,11 +2941,11 @@ function renderOnlineModal() {
 }
 
 function bindSetupModeSwitch() {
-  app.querySelectorAll<HTMLButtonElement>('[data-setup-mode]').forEach((button) => button.addEventListener('click', () => {
+  app.querySelectorAll<HTMLButtonElement>('[data-setup-mode]').forEach((button) => button.addEventListener('click', async () => {
     playSound('ui-click')
+    if (button.dataset.setupMode === 'offline' && !await leaveCurrentOnlineGroup()) return
     setupMode = button.dataset.setupMode === 'online' ? 'online' : 'offline'
     if (setupMode === 'offline') {
-      void leaveCurrentOnlineGroup()
       pendingInviteCode = null
       pendingSlotInvitation = null
       onlineIdentityDraft = null
@@ -2881,7 +3045,7 @@ function activatePlayerInput(
   playerId: string,
   options: { selectAll: boolean; source: PlayerActivationSource },
 ) {
-  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${playerId}"]`)
+  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${CSS.escape(playerId)}"]`)
   if (!input) return
   updatePlayerInputTabState(playerId)
   const isAlreadyActive = activePlayerInputId === playerId && document.activeElement === input
@@ -3001,7 +3165,7 @@ function clearPlayerNameSelection(input: HTMLInputElement) {
 function finishPlayerNameEditing(playerId: string) {
   const previousName = playerNameBeforeEditing.get(playerId)
   if (previousName === undefined) return
-  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${playerId}"]`)
+  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${CSS.escape(playerId)}"]`)
   if (input && input.value.trim().length === 0) {
     const index = players.findIndex((player) => player.id === playerId)
     if (index >= 0) {
@@ -3382,7 +3546,7 @@ function restoreNormalPlayerLayout() {
 
 function preservePlayerSelectionAfterKeyboard(page: HTMLElement, playerId: string | null) {
   const row = playerId
-    ? app.querySelector<HTMLElement>(`[data-player-row="${playerId}"]`)
+    ? app.querySelector<HTMLElement>(`[data-player-row="${CSS.escape(playerId)}"]`)
     : null
   const preservedScrollTop = page.scrollTop
   const preservedPlayerTop = row?.getBoundingClientRect().top
@@ -3420,7 +3584,7 @@ function finishNormalPlayerLayoutImmediately() {
 async function positionActivePlayer(transitionId: number) {
   const playerId = pendingFocusPlayerId ?? activePlayerInputId
   if (!playerId) return false
-  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${playerId}"]`)
+  const input = app.querySelector<HTMLInputElement>(`[data-player-entry="${CSS.escape(playerId)}"]`)
   const row = input?.closest<HTMLElement>('[data-player-row]')
   const content = input?.closest<HTMLElement>('.setup-shell')
   const page = input?.closest<HTMLElement>('.player-selection-page')
@@ -3534,7 +3698,7 @@ function bindOnlineSetup() {
     renderModeMenu()
   })
   app.querySelector<HTMLButtonElement>('[data-online-leave]')?.addEventListener('click', async () => {
-    await leaveCurrentOnlineGroup()
+    if (!await leaveCurrentOnlineGroup()) { renderModeMenu(); return }
     onlineNotice = 'Gruppe verlassen.'
     history.replaceState(null, '', `#${activeGame}-online`)
     renderModeMenu()
@@ -3554,7 +3718,12 @@ function bindOnlineSetup() {
   })
   app.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((button) => button.addEventListener('click', () => {
     if (!onlineGroup.isHost || onlineGroup.players.length === 1 || !onlineGroup.groupId || !button.dataset.removePlayer) return
-    void removeOnlineMember(onlineGroup.groupId, button.dataset.removePlayer).then(refreshOnlineGroup)
+    button.disabled = true
+    void removeOnlineMember(onlineGroup.groupId, button.dataset.removePlayer).then(refreshOnlineGroup).catch(error => {
+      console.warn('[Online] Spieler konnte nicht entfernt werden.', error)
+      onlineNotice = 'Spieler konnte nicht entfernt werden. Versuche es erneut.'
+      renderModeMenu()
+    })
   }))
   app.querySelector<HTMLButtonElement>('[data-start-game]')?.addEventListener('click', async (event) => {
     if (!onlineGroup.joined || onlineGroup.players.length < 2 || !onlineGroup.isHost || !onlineGroup.groupId || onlineStarting || isPageTransitionRunning) return
@@ -3571,8 +3740,10 @@ function bindOnlineSetup() {
       onlineGroup.status = 'playing'
       const fresh = await fetchGroupSnapshot(groupId)
       onlineStarting = false
-      applyOnlineSnapshot(fresh.group, fresh.members, game !== 'klatschen')
+      applyOnlineSnapshot(fresh.group, fresh.members, false)
+      // Starting keeps both boards locked until the authoritative snapshot.
       if (game === 'klatschen' && fresh.group.game_state) applyKlatschenState(fresh.group.game_state as KlatschenGameState)
+      else if (game === 'busfahrer' && fresh.group.game_state) applyBusfahrerState(fresh.group.game_state as BusfahrerGameState)
     } catch (error) {
       onlineNotice = error instanceof Error ? error.message : 'Online-Spiel konnte nicht gestartet werden.'
       window.location.hash = `#${game}-online`
@@ -3765,13 +3936,6 @@ function startSetupGame(playerList: SetupPlayer[], rememberProfiles: boolean) {
   return navigateWithHorizontalSlide(activeGame, 'forward')
 }
 
-function renderOldModeMenu() {
-  setupShell(`<div class="setup-panel mode-panel"><h2>Wie möchtest du spielen?</h2>
-    <div class="setup-mode-actions"><button class="game-button primary" type="button" data-mode="offline">Offline</button><button class="game-button" type="button" data-mode="online">Online</button></div>
-  </div>`, '')
-  app.querySelector<HTMLButtonElement>('[data-mode="offline"]')!.addEventListener('click', () => { window.location.hash = 'busfahrer-offline' })
-  app.querySelector<HTMLButtonElement>('[data-mode="online"]')!.addEventListener('click', () => { window.location.hash = 'busfahrer-online' })
-}
 
 function renderOnlineMenu() {
   setupMode = 'online'
@@ -3789,7 +3953,7 @@ function renderProfilePicker() {
   const selectedIds = new Set(players.map((player) => player.profileId))
   const availableProfiles = profileStore.profiles.filter((profile) => !selectedIds.has(profile.id))
   setupShell(`<div class="setup-panel profile-picker-panel"><p class="eyebrow">Spieler hinzufügen</p><h2>Profil auswählen</h2>
-    <div class="saved-profile-grid">${availableProfiles.length ? availableProfiles.map((profile) => `<button class="saved-profile-card" type="button" data-select-profile="${profile.id}">
+    <div class="saved-profile-grid">${availableProfiles.length ? availableProfiles.map((profile) => `<button class="saved-profile-card" type="button" data-select-profile="${escapeHtml(profile.id)}">
       ${playerAvatarMarkup({ avatarId: profile.avatarId, avatarColor: avatarColor(profile.avatarId), name: profile.name }, 'profile-card-avatar')}
       <strong>${escapeHtml(profile.name || 'Profil ohne Namen')}</strong><span>Auswählen</span>
     </button>`).join('') : '<p class="profile-empty-copy">Alle gespeicherten Profile sind bereits im Spiel.</p>'}</div>
@@ -3807,86 +3971,6 @@ function renderProfilePicker() {
   })
 }
 
-function renderAuthModal() {
-  if (!authModal) return ''
-  const isRegister = authModal === 'register'
-  return `<div class="setup-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-    <form class="setup-modal" data-auth-form>
-      <h2 id="auth-modal-title">${isRegister ? 'Registrieren' : 'Login'}</h2>
-      ${authNotice ? `<p class="setup-copy" data-auth-notice>${escapeHtml(authNotice)}</p>` : ''}
-      <label class="profile-name-label" for="auth-email">E-Mail</label>
-      <input class="profile-name-input" id="auth-email" type="email" autocomplete="email" required>
-      <label class="profile-name-label" for="auth-password">Passwort</label>
-      <input class="profile-name-input" id="auth-password" type="password" autocomplete="${isRegister ? 'new-password' : 'current-password'}" minlength="6" required>
-      <div class="modal-actions">
-        <button class="game-button" type="button" data-auth-close>Abbrechen</button>
-        <button class="game-button primary" type="submit">${isRegister ? 'Registrieren' : 'Login'}</button>
-      </div>
-      <button class="game-button auth-switch-button" type="button" data-auth-switch>${isRegister ? 'Zum Login' : 'Registrieren'}</button>
-    </form>
-  </div>`
-}
-
-function bindAuthModal() {
-  app.querySelector<HTMLButtonElement>('[data-auth-close]')?.addEventListener('click', () => {
-    authModal = null
-    authNotice = ''
-    saveOnlineAuthReturn(null)
-    renderProfileEditor()
-  })
-  app.querySelector<HTMLButtonElement>('[data-auth-switch]')?.addEventListener('click', () => {
-    authModal = authModal === 'login' ? 'register' : 'login'
-    authNotice = ''
-    renderProfileEditor()
-  })
-  app.querySelector<HTMLFormElement>('[data-auth-form]')?.addEventListener('submit', (event) => {
-    event.preventDefault()
-    const email = app.querySelector<HTMLInputElement>('#auth-email')!.value.trim()
-    const password = app.querySelector<HTMLInputElement>('#auth-password')!.value
-    void submitAuth(email, password)
-  })
-}
-
-async function submitAuth(email: string, password: string) {
-  if (authSubmitting) return
-  authSubmitting = true
-  try {
-    const mode = authModal
-    if (currentUser()?.is_anonymous && onlineGroup.joined) {
-      authNotice = 'Verlasse zuerst deine Online-Gruppe, bevor du zu einem Konto wechselst.'
-      renderProfileEditor()
-      return
-    }
-    if (mode === 'register') {
-      const data = await signUp(email, password)
-      authSession = data.session ?? await getSession()
-      if (!data.session) {
-        authNotice = 'Registrierung erfolgreich. Bitte bestätige deine E-Mail.'
-        renderProfileEditor()
-        return
-      }
-    } else {
-      authSession = await signIn(email, password)
-    }
-    authSession = await getSession()
-    if (!authSession) {
-      authNotice = 'Login nicht abgeschlossen. Bitte prüfe deine E-Mail oder dein Passwort.'
-      renderProfileEditor()
-      return
-    }
-    await restoreRemoteProfile(true)
-    onlineIdentityDraft = null
-    authModal = null
-    authNotice = ''
-    const route = takeOnlineAuthReturn()
-    if (route) window.location.hash = route
-    else renderProfileEditor()
-  } catch (error) {
-    console.error('[Auth] Anmeldung fehlgeschlagen.', error)
-    authNotice = error instanceof Error ? error.message : 'Login fehlgeschlagen.'
-    renderProfileEditor()
-  } finally { authSubmitting = false }
-}
 
 function bindProfileNameKeyboardPosition(input: HTMLInputElement) {
   const stage = appTheme === 'green' && window.matchMedia('(orientation: landscape)').matches
@@ -3989,7 +4073,7 @@ function renderProfileEditor() {
     ${fixedProfileSave ? '</div><div class="aurora-profile-save-footer">' : ''}
     <button class="game-button primary profile-save-button" type="submit">Speichern</button>
     ${fixedProfileSave ? '</div>' : ''}
-  </form>${isPrimary ? '</div>' : ''}${renderAuthModal()}`, backTarget, isPrimary ? 'Benutzerprofil' : 'Profil', 'BLOBBA', `profile-page${isPrimary ? ' primary-profile-page shared-main-layout' : ''}`, false)
+  </form>${isPrimary ? '</div>' : ''}`, backTarget, isPrimary ? 'Benutzerprofil' : 'Profil', 'BLOBBA', `profile-page${isPrimary ? ' primary-profile-page shared-main-layout' : ''}`, false)
 
   const preview = app.querySelector<HTMLElement>('[data-profile-preview]')!
   const input = app.querySelector<HTMLInputElement>('#profile-name')!
@@ -4002,16 +4086,16 @@ function renderProfileEditor() {
     }))
   }
   bindProfileNameKeyboardPosition(input)
-  bindAuthModal()
   app.querySelector<HTMLButtonElement>('[data-auth-action]')?.addEventListener('click', () => {
     if (hasPermanentAccount()) {
-      console.log('[Auth] logout button clicked')
-      void leaveCurrentOnlineGroup().then(() => signOut()).then(async () => {
-        authSession = await getSession()
+      void leaveCurrentOnlineGroup().then(async left => {
+        if (!left) return
+        await signOut()
         authSession = null
-        authModal = null
-        authNotice = ''
         renderProfileEditor()
+      }).catch(error => {
+        console.warn('[Auth] Abmelden fehlgeschlagen.', error)
+        showHybridNotice('Abmelden fehlgeschlagen. Bitte versuche es erneut.')
       })
     }
   })
@@ -4038,23 +4122,30 @@ function renderProfileEditor() {
     input.setCustomValidity('')
     draftProfile.name = name
     draftProfile.avatarId = selectedAvatarId
+    const nextStore = structuredClone(profileStore)
     if (isNew) {
-      profileStore.profiles.push(draftProfile)
-      players.push(setupPlayerFromProfile(draftProfile))
-    } else if (storedProfile) {
-      storedProfile.name = draftProfile.name
-      storedProfile.avatarId = draftProfile.avatarId
-      syncSetupPlayers(storedProfile)
+      nextStore.profiles.push(draftProfile)
+    } else {
+      const updatedProfile = nextStore.profiles.find((profile) => profile.id === draftProfile.id)
+      if (!updatedProfile) return
+      updatedProfile.name = draftProfile.name
+      updatedProfile.avatarId = draftProfile.avatarId
     }
-    saveProfileStore()
+    // Never claim success if browser storage was blocked or full.
+    if (!saveLocalProfileStore(localProfileStorage, nextStore)) {
+      input.setCustomValidity('Das Profil konnte nicht gespeichert werden. Bitte prüfe den Gerätespeicher und versuche es erneut.')
+      input.reportValidity()
+      return
+    }
+    profileStore = nextStore
+    if (isNew) players.push(setupPlayerFromProfile(draftProfile))
+    else syncSetupPlayers(draftProfile)
     if (isPrimary) onlineIdentityDraft = null
     playSound('ui-confirm')
     void trySyncRemoteProfile()
     window.location.hash = isPrimary ? '' : gameRoute('-offline')
   })
 }
-
-void renderOldModeMenu
 
 window.addEventListener('hashchange', () => {
   if (skipNextHashRender) {

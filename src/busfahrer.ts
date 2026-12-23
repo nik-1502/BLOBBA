@@ -1,4 +1,6 @@
+import { escapeHtml, safeColor, safeCount } from './safeMarkup.ts'
 import './busfahrer.css'
+import { minimumBusDeckCount, sharedBusRoundLength } from './busDeck.ts'
 import { avatarDisplaySource, defaultProfileIconMarkup } from './profiles.ts'
 import { auroraSuitMarkup, isAuroraTheme } from './auroraArt.ts'
 import { playActionSound, playSound } from './audio/audioManager.ts'
@@ -30,6 +32,7 @@ export type BusfahrerGameState = {
   pyramidDecision: PyramidDecision | null
   busCards: Card[]
   busProgress: number
+  busRoundLength?: 4 | 5 | 6
   busFailed: boolean
   busLost: boolean
   busFeedbackPending: boolean
@@ -38,6 +41,7 @@ export type BusfahrerGameState = {
 type OnlineGameOptions = {
   difficulty?: 'locker' | 'standard' | 'hart'
   localPlayerId?: string
+  actionsLocked?: () => boolean
   initialState?: BusfahrerGameState | null
   onStateChange?: (state: BusfahrerGameState) => void
   onLeave?: () => void
@@ -68,7 +72,7 @@ const questionPrompts = [
 ]
 const choiceNames: Record<string, string> = { heart: 'Herz', diamond: 'Karo', star: 'Stern', moon: 'Mond' }
 const pyramidOrder = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0]
-let busRoundLength = 5
+let busRoundLength: 4 | 5 | 6 = 5
 
 let deck: Card[] = []
 let phase: Phase = 'player-intro'
@@ -125,12 +129,9 @@ function drawBusCard() {
   return card
 }
 
-function escapeHtml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;')
-}
 
 function playerNameColor(player: GamePlayer) {
-  return `style="--player-name-color:${escapeHtml(player.avatarColor)}"`
+  return `style="--player-name-color:${safeColor(player.avatarColor)}"`
 }
 
 function playerNameInText(text: string) {
@@ -141,9 +142,9 @@ function playerNameInText(text: string) {
 }
 
 function cardMarkup(card: Card, revealed = true, extraClass = '') {
-  const face = `<span class="card-value">${card.label}</span><span class="card-symbol">${isAuroraTheme() ? auroraSuitMarkup(card.suit) : card.symbol}</span>`
-  return `<div class="playing-card ${revealed ? 'is-revealed' : ''} ${extraClass}" aria-label="${revealed ? `${card.label} ${card.suitLabel}` : 'Verdeckte Karte'}">
-    <div class="card-inner"><div class="card-back"><span><span class="card-back-mirror">B</span><span>B</span></span></div><div class="card-front card-${card.color}">
+  const face = `<span class="card-value">${escapeHtml(card.label)}</span><span class="card-symbol">${isAuroraTheme() ? auroraSuitMarkup(card.suit) : escapeHtml(card.symbol)}</span>`
+  return `<div class="playing-card ${revealed ? 'is-revealed' : ''} ${extraClass}" aria-label="${revealed ? `${escapeHtml(card.label)} ${escapeHtml(card.suitLabel)}` : 'Verdeckte Karte'}">
+    <div class="card-inner"><div class="card-back"><span><span class="card-back-mirror">B</span><span>B</span></span></div><div class="card-front card-${card.color === 'red' ? 'red' : 'blue'}">
       <span class="card-center">${face}</span>
     </div></div></div>`
 }
@@ -159,9 +160,9 @@ function feedbackMarkup() {
   if (!feedback.text) return '<div class="feedback is-empty" aria-live="polite"></div>'
   if (feedback.playerName && feedback.drinks) {
     const player = gamePlayers.find((candidate) => candidate.name === feedback.playerName)
-    return `<div class="feedback feedback-${feedback.kind} feedback-drinks" aria-live="polite"><strong class="player-name-color" ${player ? playerNameColor(player) : ''}>${escapeHtml(feedback.playerName)}</strong><span>${feedback.drinks} Schluck${feedback.drinks === 1 ? '' : 'e'}</span></div>`
+    return `<div class="feedback feedback-${['success', 'error'].includes(feedback.kind) ? feedback.kind : 'info'} feedback-drinks" aria-live="polite"><strong class="player-name-color" ${player ? playerNameColor(player) : ''}>${escapeHtml(feedback.playerName)}</strong><span>${safeCount(feedback.drinks)} Schluck${feedback.drinks === 1 ? '' : 'e'}</span></div>`
   }
-  return `<div class="feedback feedback-${feedback.kind}" aria-live="polite">${escapeHtml(feedback.text)}</div>`
+  return `<div class="feedback feedback-${['success', 'error'].includes(feedback.kind) ? feedback.kind : 'info'}" aria-live="polite">${escapeHtml(feedback.text)}</div>`
 }
 
 function currentPlayer() {
@@ -177,7 +178,7 @@ function snapshotGameState(): BusfahrerGameState {
   return {
     deck, phase, gamePlayers, currentPlayerIndex, busDriverIndex, finalResult, questionIndex, hand, questionResults,
     answered, feedback, pyramidCards, pyramidProgress, pyramidHits: [...pyramidHits], pyramidDecision, busCards,
-    busProgress, busFailed, busLost, busFeedbackPending, busfahrerUsedCards,
+    busProgress, busRoundLength, busFailed, busLost, busFeedbackPending, busfahrerUsedCards,
   }
 }
 
@@ -199,6 +200,7 @@ function applyGameState(state: BusfahrerGameState) {
   pyramidDecision = state.pyramidDecision
   busCards = state.busCards
   busProgress = state.busProgress
+  busRoundLength = sharedBusRoundLength(state.busRoundLength, state.busProgress)
   busFailed = state.busFailed
   busLost = state.busLost
   busFeedbackPending = state.busFeedbackPending
@@ -215,6 +217,7 @@ export function applyBusfahrerState(state: BusfahrerGameState) {
   applyGameState(state)
   renderGame()
   suppressStatePublish = false
+  schedulePendingAdvance()
   if (!previous) return
   const drewCard = state.pyramidProgress > previous.pyramidProgress
   if (drewCard) playSound('pyramid-card-reveal')
@@ -239,16 +242,18 @@ function handMarkup() {
 
 function renderPlayerIntro() {
   const player = currentPlayer()
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
-  const playerImage = `<span class="player-turn-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
+  const source = avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))
+  const avatar = source ? `<img src="${escapeHtml(source)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const playerImage = `<span class="player-turn-avatar ${source ? '' : 'is-default'}" style="--avatar-ring:${safeColor(player.avatarColor)}">${avatar}</span>`
   return `<div class="player-turn-wrap"><section class="player-turn-screen">${playerImage}<h2><strong class="turn-player-name player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></h2>
     <p class="player-turn-prompt">Du bist dran</p>
     <div class="player-turn-actions"><button class="game-button primary" data-action="start-player-round">Jetzt starten</button></div></section></div>`
 }
 
 function playerTargetAvatarMarkup(player: GamePlayer) {
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
-  return `<span class="pyramid-target-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
+  const source = avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))
+  const avatar = source ? `<img src="${escapeHtml(source)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  return `<span class="pyramid-target-avatar ${source ? '' : 'is-default'}" style="--avatar-ring:${safeColor(player.avatarColor)}">${avatar}</span>`
 }
 
 function currentPlayerFooterMarkup() {
@@ -317,10 +322,7 @@ function answerQuestion(choice: string) {
   answered = true
   feedback = correct ? { text: 'Richtig!', kind: 'success' } : { text: 'Falsch – trinken.', kind: 'error' }
   renderGame()
-  window.clearTimeout(advanceTimer)
-  advanceTimer = window.setTimeout(() => {
-    if (phase === 'questions' && answered) nextQuestion()
-  }, 1450)
+  schedulePendingAdvance()
 }
 
 function nextQuestion() {
@@ -341,7 +343,7 @@ function nextQuestion() {
 
 function renderPyramid() {
   if (pyramidDecision?.step === 'target') {
-    return `${phaseHeader(2, `${currentPlayer().name} · Spieler auswählen`)}<section class="pyramid-target-screen"><p class="eyebrow">Pyramide</p><h2>Wer soll <span class="drink-count-highlight">${pyramidDecision.drinks}</span> Schluck${pyramidDecision.drinks === 1 ? '' : 'e'} trinken?</h2>
+    return `${phaseHeader(2, `${currentPlayer().name} · Spieler auswählen`)}<section class="pyramid-target-screen"><p class="eyebrow">Pyramide</p><h2>Wer soll <span class="drink-count-highlight">${safeCount(pyramidDecision.drinks)}</span> Schluck${pyramidDecision.drinks === 1 ? '' : 'e'} trinken?</h2>
       <div class="pyramid-player-list">${gamePlayers.map((player, index) => `<button class="game-button" data-pyramid-target="${index}">${playerTargetAvatarMarkup(player)}<span class="player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</span></button>`).join('')}</div></section>`
   }
   const rows = [[0], [1, 2], [3, 4, 5], [6, 7, 8, 9]]
@@ -393,7 +395,7 @@ function keepPyramidCard() {
 function assignPyramidDrinks(targetIndex: number) {
   if (!pyramidDecision || pyramidDecision.step !== 'target' || !gamePlayers[targetIndex]) return
   gamePlayers[targetIndex]!.drinks += pyramidDecision.drinks
-  feedback = { text: `${gamePlayers[targetIndex]!.name}: ${pyramidDecision.drinks} Schluck${pyramidDecision.drinks === 1 ? '' : 'e'}.`, kind: 'success', playerName: gamePlayers[targetIndex]!.name, drinks: pyramidDecision.drinks }
+  feedback = { text: `${gamePlayers[targetIndex]!.name}: ${safeCount(pyramidDecision.drinks)} Schluck${pyramidDecision.drinks === 1 ? '' : 'e'}.`, kind: 'success', playerName: gamePlayers[targetIndex]!.name, drinks: pyramidDecision.drinks }
   pyramidDecision = null
   renderGame()
 }
@@ -436,7 +438,7 @@ function playerStatsMarkup() {
   const sortedPlayers = gamePlayers
     .map((player, index) => ({ player, index }))
     .sort((left, right) => right.player.drinks - left.player.drinks || left.index - right.index)
-  return `<div class="game-stats-table"><div class="game-stats-head"><span>Spieler</span><span>Schlücke</span></div>${sortedPlayers.map(({ player, index }) => `<div class="game-stats-row ${index === busDriverIndex ? 'is-bus-driver' : ''}"><div class="game-stats-player">${playerTargetAvatarMarkup(player)}<strong class="player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></div><span>${player.drinks}</span></div>`).join('')}</div>`
+  return `<div class="game-stats-table"><div class="game-stats-head"><span>Spieler</span><span>Schlücke</span></div>${sortedPlayers.map(({ player, index }) => `<div class="game-stats-row ${index === busDriverIndex ? 'is-bus-driver' : ''}"><div class="game-stats-player">${playerTargetAvatarMarkup(player)}<strong class="player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></div><span>${safeCount(player.drinks)}</span></div>`).join('')}</div>`
 }
 
 function renderSummary(final = false) {
@@ -500,15 +502,29 @@ function answerBus(choice: string) {
     : { text: 'Richtig!', kind: 'success' }
   busFeedbackPending = busProgress < busRoundLength
   renderGame()
-  if (busFeedbackPending) {
-    window.clearTimeout(advanceTimer)
-    advanceTimer = window.setTimeout(() => {
-      if (phase !== 'bus' || !busFeedbackPending) return
+  schedulePendingAdvance()
+}
+
+function schedulePendingAdvance() {
+  window.clearTimeout(advanceTimer)
+  if (!localCanControl()) return
+  const questionsPending = phase === 'questions' && answered
+  const busPending = phase === 'bus' && busFeedbackPending
+  if (!questionsPending && !busPending) return
+  const advance = () => {
+    if (!localCanControl()) return
+    if (onlineOptions.actionsLocked?.()) {
+      advanceTimer = window.setTimeout(advance, 150)
+      return
+    }
+    if (questionsPending && phase === 'questions' && answered) nextQuestion()
+    else if (busPending && phase === 'bus' && busFeedbackPending) {
       busFeedbackPending = false
       feedback = { text: '', kind: 'info' }
       renderGame()
-    }, 1100)
+    }
   }
+  advanceTimer = window.setTimeout(advance, questionsPending ? 1450 : 1100)
 }
 
 function resetGame() {
@@ -516,7 +532,7 @@ function resetGame() {
   advanceTimer = undefined
   gamePlayers = configuredPlayers.map(({ id, name, avatar, avatarColor }, index) => ({ id: id ?? `${index}-${name}`, name, avatar, avatarColor, hand: [], questionResults: [], drinks: 0 }))
   currentPlayerIndex = 0; busDriverIndex = 0; finalResult = ''
-  deck = createDeck(Math.max(gamePlayers.length >= 6 ? 2 : 1, Math.ceil((gamePlayers.length * 4 + 10) / 52))); phase = 'player-intro'; questionIndex = 0; hand = gamePlayers[0]!.hand; questionResults = gamePlayers[0]!.questionResults; answered = false
+  deck = createDeck(minimumBusDeckCount(gamePlayers.length, suits.length * values.length, busRoundLength)); phase = 'player-intro'; questionIndex = 0; hand = gamePlayers[0]!.hand; questionResults = gamePlayers[0]!.questionResults; answered = false
   feedback = { text: '', kind: 'info' }; pyramidCards = []; pyramidProgress = 0; pyramidHits = new Set<number>(); pyramidDecision = null; busCards = []; busProgress = 0; busFailed = false; busLost = false; busFeedbackPending = false; busfahrerUsedCards = []
 }
 
@@ -589,7 +605,7 @@ function renderGameWithSlide(direction: PhaseTransitionDirection) {
 
 function applyOnlineControls() {
   if (!gameRoot || !onlineOptions.localPlayerId) return
-  if (localCanControl()) return
+  if (localCanControl() && !onlineOptions.actionsLocked?.()) return
   gameRoot.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
     if (button.dataset.action === 'back') return
     button.disabled = true
@@ -605,7 +621,7 @@ function handleClick(event: Event) {
     window.location.hash = ''
     return
   }
-  if (!localCanControl()) return
+  if (!localCanControl() || onlineOptions.actionsLocked?.()) return
   if (button.dataset.choice) answerQuestion(button.dataset.choice)
   if (button.dataset.busChoice) answerBus(button.dataset.busChoice)
   if (button.dataset.pyramidTarget) assignPyramidDrinks(Number(button.dataset.pyramidTarget))
@@ -654,5 +670,6 @@ export function mountBusfahrer(root: HTMLElement, playerSetups: PlayerSetup[] = 
   root.addEventListener('click', handleClick)
   window.addEventListener('resize', alignPyramidOfferChoices)
   renderGame()
+  schedulePendingAdvance()
   return () => { window.clearTimeout(advanceTimer); root.removeEventListener('click', handleClick); window.removeEventListener('resize', alignPyramidOfferChoices); gameRoot = null; onlineOptions = {} }
 }

@@ -1,3 +1,4 @@
+import { escapeHtml, knownAsset } from './safeMarkup.ts'
 import { isAuroraTheme } from './auroraArt.ts'
 
 const avatarModules = import.meta.glob('./assets/profil-Bilder-optimiert/*.png', {
@@ -114,15 +115,15 @@ export function defaultProfileIconMarkup() {
 
 // Keep stored and transmitted URLs canonical; resolve the other art at render time.
 export function avatarDisplaySource(source: string, preserveArtwork = false) {
-  if (preserveArtwork) return source
-  const avatar = avatarOptions.find((option) => option.src === source)
-  if (!avatar) return source
-  return avatarOption(visibleAvatarId(avatar.id))?.src ?? source
+  const canonical = knownAsset(source, avatarOptions)
+  if (preserveArtwork || !canonical) return canonical
+  const avatar = avatarOptions.find((option) => option.src === canonical)
+  return avatarOption(visibleAvatarId(avatar?.id))?.src ?? canonical
 }
 
 export function avatarVisualMarkup(avatarId: string | null | undefined, alt = '', preserveArtwork = false) {
   const avatar = avatarOption(avatarId)
   return avatar
-    ? `<img src="${avatarDisplaySource(avatar.src, preserveArtwork)}" alt="${alt}">`
+    ? `<img src="${avatarDisplaySource(avatar.src, preserveArtwork)}" alt="${escapeHtml(alt)}">`
     : defaultProfileIconMarkup()
 }

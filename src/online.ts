@@ -1,4 +1,6 @@
+import { validGameSnapshot } from './safeMarkup.ts'
 import type { RealtimeChannel, Session, User } from '@supabase/supabase-js'
+import { greenDetectiveTasks } from './games/klatschen/greenSpecialCardContent.ts'
 import { isSupabaseConfigured, supabase } from './supabase.ts'
 
 export type OnlineMember = {
@@ -75,23 +77,7 @@ export async function signInAsGuest() {
   return data.session
 }
 
-export async function signUp(email: string, password: string) {
-  const emailRedirectTo = new URL(window.location.pathname, window.location.origin).href
-  const { data, error } = await requireClient().auth.signUp({ email, password, options: { emailRedirectTo } })
-  if (error) console.error('[Auth] signUp error', error)
-  if (error) throw error
-  return data
-}
-
-export async function signIn(email: string, password: string) {
-  const { data, error } = await requireClient().auth.signInWithPassword({ email, password })
-  if (error) console.error('[Auth] signIn error', error)
-  if (error) throw error
-  return data.session
-}
-
 export async function signOut() {
-  console.log('[Auth] signOut clicked')
   const { error } = await requireClient().auth.signOut()
   if (error) console.error('[Auth] signOut error', error)
   if (error) throw error
@@ -126,7 +112,11 @@ function parseGroupResult(data: unknown): OnlineGroup {
       || typeof (group as OnlineGroup).invite_code !== 'string') {
     throw new Error('Der Server hat keine gültige Gruppe zurückgegeben.')
   }
-  return group as OnlineGroup
+  const parsed = group as OnlineGroup
+  if (parsed.game_state != null && !validGameSnapshot(parsed.game_state, parsed.game_key)) {
+    throw new Error('Der Server hat einen ungültigen Spielstand zurückgegeben.')
+  }
+  return parsed
 }
 
 export async function createOnlineGroup(_user: User, name: string, avatarId: string | null, gameKey = 'blobfahrer') {
@@ -215,6 +205,20 @@ export async function leaveOnlineGroup(groupId: string, _userId: string) {
 
 export async function updateOnlineGameState(groupId: string, gameState: unknown, status: OnlineGroup['status'] = 'playing') {
   if (gameState && typeof gameState === 'object' && 'players' in gameState) {
+    // New private-mission RPC is optional until the owner authorizes its
+    // migration. Never put the candidates into a legacy shared state write.
+    const state = gameState as { phase?: unknown; currentCardId?: unknown; usedDetectiveTaskIds?: unknown }
+    if (state.phase === 'card' && state.currentCardId === 'green-detective'
+        && Array.isArray(state.usedDetectiveTaskIds) && state.usedDetectiveTaskIds.length > 0) {
+      const candidates = greenDetectiveTasks.map((task) => ({ id: task.id, text: document.documentElement.lang === 'en' ? task.en : task.de }))
+      const { error } = await requireClient().rpc('blobba_update_private_mission', {
+        p_group_id: groupId, p_game_state: gameState, p_status: status, p_candidates: candidates,
+      })
+      if (!error) return
+      // An older schema has no such RPC. Its ordinary draw remains playable
+      // without sending a mission catalog to the shared state.
+      if (error.code !== 'PGRST202' && error.code !== '42883') throw error
+    }
     const { error } = await requireClient().rpc('blobba_update_blobben', { p_group_id: groupId, p_game_state: gameState, p_status: status })
     if (error) throw error
     return
@@ -229,9 +233,4 @@ export async function updateOnlineGameState(groupId: string, gameState: unknown,
 
 export function inviteUrl(inviteCode: string, gameKey = 'busfahrer') {
   return `${window.location.origin}${window.location.pathname}#${gameKey}-online?invite=${encodeURIComponent(inviteCode)}`
-}
-
-export async function repairOnlineBlobben(groupId: string) {
-  const { error } = await requireClient().rpc('blobba_update_blobben', { p_group_id: groupId, p_game_state: null, p_status: 'playing' })
-  if (error) throw error
 }

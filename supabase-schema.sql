@@ -89,18 +89,7 @@ create policy "groups member read" on public.game_groups
   for select to authenticated using (
     host_user_id = (select auth.uid()) or blobba_private.is_game_member(id)
   );
--- Host starts/finishes the game and repairs departures; the active player can
--- also advance state. Column grants prevent changing host or invitation code.
--- Access to the old row is checked before a turn moves to another player.
-create policy "groups participant update" on public.game_groups
-  for update to authenticated using (
-    host_user_id = (select auth.uid()) or (
-      blobba_private.is_game_member(id) and status = 'playing' and
-      coalesce(game_state->'players', game_state->'gamePlayers')
-        -> (game_state->>'currentPlayerIndex')::integer ->> 'id' = (select auth.uid())::text
-    )
-  ) with check (host_user_id = (select auth.uid()) or blobba_private.is_game_member(id));
-
+-- The final game-specific update policy is installed below after private-state setup.
 create policy "members group read" on public.game_members
   for select to authenticated using (blobba_private.is_game_member(group_id) or blobba_private.is_game_host(group_id));
 
@@ -208,15 +197,22 @@ grant execute on function public.blobba_leave_group(uuid) to authenticated;
 
 -- Trigger a room event when membership changes, including DELETEs (Realtime
 -- DELETE filters can't reliably be scoped by the deleted row's group_id).
+alter table public.game_groups add column if not exists is_hybrid boolean not null default false;
 create or replace function blobba_private.touch_game_group()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
+declare room_id uuid;
 begin
-  update public.game_groups set updated_at=now() where id=coalesce(new.group_id,old.group_id);
+  room_id := case when tg_op='DELETE' then old.group_id else new.group_id end;
+  update public.game_groups set
+    updated_at=now(),
+    is_hybrid=is_hybrid or (tg_op='DELETE' and game_key='klatschen' and status='playing')
+  where id=room_id;
   return null;
 end;
 $$;
 revoke all on function blobba_private.touch_game_group() from public, anon, authenticated;
+
 drop trigger if exists blobba_members_changed on public.game_members;
 create trigger blobba_members_changed after insert or update or delete on public.game_members
 for each row execute function blobba_private.touch_game_group();
@@ -231,7 +227,6 @@ begin
   end if;
 end $$;
 -- A game player (slot) is distinct from the account/device controlling it.
-alter table public.game_groups add column if not exists is_hybrid boolean not null default false;
 alter table public.game_groups add column if not exists offline_recipient_user_id uuid references auth.users(id) on delete set null;
 alter table public.game_members add column if not exists slot_id text;
 update public.game_members set slot_id=user_id::text where slot_id is null;
@@ -350,36 +345,34 @@ declare
   new_s jsonb := p_game_state;
   actor text;
   next_roster jsonb;
-  next_index integer;
+  candidates jsonb;
+  candidate jsonb;
+  previous_used jsonb;
+  merged_used jsonb;
+  actor_index integer;
   is_host boolean;
   fresh boolean; actor_controller uuid;
 begin
   if auth.uid() is null or not blobba_private.is_game_member(p_group_id) then raise exception 'Kein Zugriff'; end if;
   select * into room from public.game_groups where id=p_group_id for update;
+  if not found or not blobba_private.is_game_member(p_group_id) then raise exception 'Kein Zugriff'; end if;
   if room.game_key<>'klatschen' then raise exception 'Falsches Spiel'; end if;
   select state into old_s from blobba_private.klatschen_states where group_id=p_group_id;
   actor := old_s->'players'->((old_s->>'currentPlayerIndex')::integer)->>'id';
   is_host := room.host_user_id=auth.uid();
   actor_controller := blobba_private.slot_controller(p_group_id,actor);
   if room.offline_recipient_user_id is not null then raise exception 'Die Runde wurde offline übernommen'; end if;
-  new_s := new_s - 'offlineTransferSlotId' - 'offlineTransferUserId';
+  if p_game_state is not null and octet_length(p_game_state::text)>262144 then raise exception 'Spielstand zu groß'; end if;
+  candidates := new_s->'detectiveTaskCandidates';
+  new_s := new_s - 'offlineTransferSlotId' - 'offlineTransferUserId' - 'detectiveTaskCandidates';
   fresh := coalesce((new_s->>'drawIndex')::integer=0 and new_s->>'phase'='turn' and
     (room.status<>'playing' or (old_s->>'drawIndex')::integer>0),false);
   if p_game_state is null then
-    -- Host repairs departures using the actual server state, never a masked copy.
-    if not is_host or room.is_hybrid or room.status<>'playing' or old_s is null then raise exception 'Kein Zugriff'; end if;
-    select coalesce(jsonb_agg(p order by ord),'[]'::jsonb) into next_roster
-      from jsonb_array_elements(old_s->'players') with ordinality as r(p,ord)
-      where exists(select 1 from public.game_members m where m.group_id=p_group_id and m.slot_id=p->>'id');
-    if jsonb_array_length(next_roster)=0 or jsonb_array_length(next_roster)=jsonb_array_length(old_s->'players') then return; end if;
-    select (ord-1)::integer into next_index from jsonb_array_elements(next_roster) with ordinality as r(p,ord) where p->>'id'=actor;
-    new_s := jsonb_set(old_s,'{players}',next_roster);
-    if next_index is null then
-      next_index := least((old_s->>'currentPlayerIndex')::integer,jsonb_array_length(next_roster)-1);
-      new_s := new_s || '{"phase":"turn","currentCardId":null,"drawnSlot":null,"selectedTargetIndex":null,"currentDetectiveTask":null,"currentMindReadingQuestion":null,"openedDetectiveTask":false,"openedHeldCardId":null,"openedHeldCardOwnerId":null,"usedCardsReviewPending":false,"detectiveReviewPending":false}'::jsonb;
-    end if;
-    new_s := jsonb_set(new_s,'{currentPlayerIndex}',to_jsonb(next_index));
-    p_status := room.status;
+    -- Compatibility with older clients: leaving a device never deletes a
+    -- player from a running Blobben table. The membership trigger releases
+    -- the slot to the admin instead.
+    if not is_host or room.status<>'playing' or old_s is null then raise exception 'Kein Zugriff'; end if;
+    return;
   elsif fresh then
     if not is_host then raise exception 'Nur der Host darf starten'; end if;
     -- The host creates the deck composition; the server shuffles its order.
@@ -398,7 +391,45 @@ begin
     from jsonb_array_elements(new_s->'players') with ordinality as r(p,ord)
     left join lateral (select q as old_p from jsonb_array_elements(old_s->'players') q where q->>'id'=p->>'id') prior on true;
     new_s := jsonb_set(new_s,'{players}',next_roster);
-    new_s := jsonb_set(new_s,'{usedDetectiveTaskIds}',coalesce(old_s->'usedDetectiveTaskIds','[]'::jsonb)||coalesce(new_s->'usedDetectiveTaskIds','[]'::jsonb));
+    -- Used mission IDs are never sent to other clients. Keep the shared
+    -- private history bounded and deduplicated across all turn writes.
+    select coalesce(jsonb_agg(id order by id),'[]'::jsonb) into previous_used
+    from (select distinct id from jsonb_array_elements_text(case when jsonb_typeof(old_s->'usedDetectiveTaskIds')='array' then old_s->'usedDetectiveTaskIds' else '[]'::jsonb end) id
+      where id ~ '^[a-z0-9-]{1,80}$' order by id limit 120) clean;
+    if old_s->>'phase'='turn' and new_s->>'phase'='card'
+      and new_s->>'currentCardId'='green-detective' and jsonb_typeof(candidates)='array'
+      and jsonb_array_length(candidates) between 1 and 100 then
+      -- Prefer the locally chosen prompt if unused; otherwise choose a
+      -- random unused prompt. Only when the pool is exhausted start afresh.
+      select p into candidate
+      from jsonb_array_elements(candidates) p
+      where p->>'id' ~ '^[a-z0-9-]{1,80}$' and jsonb_typeof(p->'text')='string'
+        and length(p->>'text') between 1 and 600
+        and not (previous_used ? (p->>'id'))
+      order by (p->>'text'=new_s->>'currentDetectiveTask') desc, random() limit 1;
+      if candidate is null then
+        select p into candidate from jsonb_array_elements(candidates) p
+        where p->>'id' ~ '^[a-z0-9-]{1,80}$' and jsonb_typeof(p->'text')='string'
+          and length(p->>'text') between 1 and 600
+        order by random() limit 1;
+        if candidate is not null then previous_used:='[]'::jsonb; end if;
+      end if;
+      if candidate is not null then
+        actor_index:=(old_s->>'currentPlayerIndex')::integer;
+        if jsonb_typeof(new_s->'players'->actor_index->'detectiveTask') is distinct from 'object'
+          then raise exception 'Ungültige Spion-Aufgabe'; end if;
+        new_s:=jsonb_set(new_s,'{currentDetectiveTask}',to_jsonb(candidate->>'text'));
+        new_s:=jsonb_set(new_s,array['players',actor_index::text,'detectiveTask','task'],to_jsonb(candidate->>'text'));
+        new_s:=jsonb_set(new_s,'{usedDetectiveTaskIds}',previous_used||jsonb_build_array(candidate->>'id'));
+      end if;
+    else
+      -- Older clients still play normally; restrict their submitted history
+      -- to valid unique IDs and never expose it in the public projection.
+      select coalesce(jsonb_agg(id order by id),'[]'::jsonb) into merged_used
+      from (select distinct id from jsonb_array_elements_text(previous_used || case when jsonb_typeof(new_s->'usedDetectiveTaskIds')='array' then new_s->'usedDetectiveTaskIds' else '[]'::jsonb end) id
+        where id ~ '^[a-z0-9-]{1,80}$' order by id limit 120) clean;
+      new_s:=jsonb_set(new_s,'{usedDetectiveTaskIds}',merged_used);
+    end if;
   end if;
   if p_status not in ('playing','finished') or new_s is null then raise exception 'Ungültiger Spielstand'; end if;
   insert into blobba_private.klatschen_states(group_id,state) values(p_group_id,new_s)
@@ -409,6 +440,18 @@ end;
 $$;
 revoke all on function public.blobba_update_blobben(uuid,jsonb,text) from public, anon;
 grant execute on function public.blobba_update_blobben(uuid,jsonb,text) to authenticated;
+
+
+-- Versioned capability: older deployed schemas lack this endpoint. New
+-- clients can fall back to ordinary state writes until the migration is
+-- approved; the candidate list never goes to an old shared-state endpoint.
+create or replace function public.blobba_update_private_mission(p_group_id uuid,p_game_state jsonb,p_status text,p_candidates jsonb)
+returns void language sql security invoker set search_path=''
+as $$
+  select public.blobba_update_blobben(p_group_id,p_game_state||jsonb_build_object('detectiveTaskCandidates',p_candidates),p_status);
+$$;
+revoke all on function public.blobba_update_private_mission(uuid,jsonb,text,jsonb) from public,anon;
+grant execute on function public.blobba_update_private_mission(uuid,jsonb,text,jsonb) to authenticated;
 
 -- Move an already running local round online with its original slot identities,
 -- played cards, turn index and private missions intact.
@@ -540,3 +583,165 @@ end;
 $$;
 revoke all on function public.blobba_take_offline(uuid) from public,anon;
 grant execute on function public.blobba_take_offline(uuid) to authenticated;
+-- Validate incoming room data before it can enter the private table or
+-- travel via Realtime. User text remains text; identity/asset fields cannot
+-- be used as markup, and slots cannot be reassigned by a turn submission.
+create or replace function blobba_private.valid_round_roster(roster jsonb)
+returns boolean language plpgsql immutable set search_path=''
+as $$
+declare p jsonb; n integer;
+begin
+  if jsonb_typeof(roster) is distinct from 'array' then return false; end if;
+  n:=jsonb_array_length(roster);
+  if n<1 or n>20 or (select count(distinct x->>'id') from jsonb_array_elements(roster) x)<>n then return false; end if;
+  for p in select value from jsonb_array_elements(roster) loop
+    if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p->'id') is distinct from 'string'
+      or p->>'id' !~ '^[A-Za-z0-9_-]{1,120}$' then return false; end if;
+    if p ? 'name' and (jsonb_typeof(p->'name') is distinct from 'string' or length(p->>'name')>80) then return false; end if;
+    if p ? 'avatar' and (jsonb_typeof(p->'avatar') is distinct from 'string' or length(p->>'avatar')>300
+      or (p->>'avatar'<>'' and p->>'avatar' !~ '^((https://nik-1502\.github\.io/BLOBBA/)|(https://blobba-aurora-design-test\.waxyfreesia256\.chatgpt\.site/)|(http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?/)|(\./|/)?(BLOBBA/)?)(assets/)[A-Za-z0-9._%/-]+$')) then return false; end if;
+    if p ? 'avatarColor' and (jsonb_typeof(p->'avatarColor') is distinct from 'string'
+      or p->>'avatarColor' !~ '^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$') then return false; end if;
+    if p ? 'drinks' and (jsonb_typeof(p->'drinks') is distinct from 'number'
+      or p->>'drinks' !~ '^[0-9]{1,6}$') then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+revoke all on function blobba_private.valid_round_roster(jsonb) from public,anon,authenticated;
+
+create or replace function blobba_private.round_roster_identity(roster jsonb)
+returns jsonb language sql immutable set search_path=''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id',p->>'id','name',p->>'name','avatar',p->>'avatar','avatarColor',p->>'avatarColor') order by ord),'[]'::jsonb)
+  from jsonb_array_elements(roster) with ordinality as r(p,ord);
+$$;
+revoke all on function blobba_private.round_roster_identity(jsonb) from public,anon,authenticated;
+
+create or replace function blobba_private.valid_round_index(value jsonb,n integer)
+returns boolean language sql immutable set search_path=''
+as $$
+  select coalesce(case when jsonb_typeof(value)='number' and value::text ~ '^[0-9]{1,6}$'
+    then (value::text)::integer < n else false end,false);
+$$;
+revoke all on function blobba_private.valid_round_index(jsonb,integer) from public,anon,authenticated;
+
+create or replace function blobba_private.validate_blobben_state_write()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare s jsonb:=new.state; old_s jsonb; room public.game_groups; roster jsonb; n integer; deck_len integer; played integer; selected text;
+begin
+  if jsonb_typeof(s) is distinct from 'object' or octet_length(s::text)>262144
+    or not coalesce(s->>'phase' in ('rule','turn','card','finished'),false)
+    or jsonb_typeof(s->'deck') is distinct from 'array'
+    or jsonb_typeof(s->'remainingSlots') is distinct from 'array'
+    or not blobba_private.valid_round_roster(s->'players') then
+    raise exception 'Ungültiger Blobben-Spielstand';
+  end if;
+  roster:=s->'players'; n:=jsonb_array_length(roster); deck_len:=jsonb_array_length(s->'deck');
+  if deck_len>512 or not blobba_private.valid_round_index(s->'currentPlayerIndex',n)
+    or not blobba_private.valid_round_index(s->'drawIndex',deck_len+1)
+    or exists(select 1 from jsonb_array_elements(s->'deck') d where jsonb_typeof(d)<>'string' or d#>>'{}' !~ '^[a-z0-9-]{1,80}$' or d#>>'{}'='hidden')
+    or exists(select 1 from jsonb_array_elements(s->'remainingSlots') slot where not blobba_private.valid_round_index(slot,deck_len))
+    or (select count(distinct slot) from jsonb_array_elements(s->'remainingSlots') slot)<>jsonb_array_length(s->'remainingSlots') then
+    raise exception 'Ungültige Karten- oder Zugdaten';
+  end if;
+  played:=(s->>'drawIndex')::integer;
+  if played+jsonb_array_length(s->'remainingSlots')<>deck_len then raise exception 'Ungültige Kartenanzahl'; end if;
+  if s->>'phase'='card' then
+    if played<1 or not blobba_private.valid_round_index(s->'drawnSlot',deck_len) then raise exception 'Ungültige gezogene Karte'; end if;
+    if (s->'remainingSlots') @> jsonb_build_array(s->'drawnSlot') then raise exception 'Gezogene Karte ist noch im Kartenkreis'; end if;
+    selected:=s->'deck'->>(played-1);
+    if not coalesce(s->>'currentCardId'=selected or (selected='vote-random' and s->>'currentCardId' ~ '^vote-[a-z0-9-]+$'),false) then
+      raise exception 'Gezogene Karte passt nicht zum Stapel';
+    end if;
+  end if;
+  select * into room from public.game_groups where id=new.group_id;
+  if tg_op='UPDATE' then
+    old_s:=old.state;
+    if blobba_private.round_roster_identity(roster) is distinct from blobba_private.round_roster_identity(old_s->'players') then
+      raise exception 'Spielerplätze einer laufenden Runde dürfen nicht verändert werden';
+    end if;
+    -- The existing server RPC controls start/restart and preserves the deck.
+    -- Reject attempts to skip ahead or move backwards within a round.
+    if played<>0 and (played<(old_s->>'drawIndex')::integer or played>(old_s->>'drawIndex')::integer+1) then
+      raise exception 'Ungültiger Kartenfortschritt';
+    end if;
+  elsif not room.is_hybrid and (
+    n<>(select count(*) from public.game_members where group_id=new.group_id)
+    or exists(select 1 from jsonb_array_elements(roster) p where not exists(
+      select 1 from public.game_members m where m.group_id=new.group_id and m.slot_id=p->>'id'))
+  ) then raise exception 'Spielerplätze passen nicht zur Gruppe';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function blobba_private.validate_blobben_state_write() from public,anon,authenticated;
+drop trigger if exists blobba_validate_private_state on blobba_private.klatschen_states;
+create trigger blobba_validate_private_state before insert or update on blobba_private.klatschen_states
+for each row execute function blobba_private.validate_blobben_state_write();
+
+-- Only normal playing-card identifiers and faces are allowed in Busfahrer
+-- snapshots. All card art and labels are deterministic for the four suits.
+create or replace function blobba_private.valid_bus_cards(cards jsonb)
+returns boolean language plpgsql immutable set search_path=''
+as $$
+declare c jsonb;
+begin
+  if jsonb_typeof(cards) is distinct from 'array' or jsonb_array_length(cards)>256 then return false; end if;
+  for c in select value from jsonb_array_elements(cards) loop
+    if jsonb_typeof(c) is distinct from 'object'
+      or not coalesce(c->>'id' ~ '^[0-9]{1,3}-(heart|diamond|star|moon)-(7|8|9|10|11|12|13|14)$',false)
+      or not coalesce(c->>'value' ~ '^(7|8|9|10|11|12|13|14)$',false)
+      or c->'numericValue' is distinct from c->'value'
+      or c->>'label' is distinct from (case c->>'value' when '11' then 'B' when '12' then 'D' when '13' then 'K' when '14' then 'A' else c->>'value' end)
+      or not coalesce((c->>'suit'='heart' and c->>'symbol'='♥' and c->>'suitLabel'='Herz' and c->>'color'='red')
+        or (c->>'suit'='diamond' and c->>'symbol'='◆' and c->>'suitLabel'='Karo' and c->>'color'='red')
+        or (c->>'suit'='star' and c->>'symbol'='★' and c->>'suitLabel'='Stern' and c->>'color'='blue')
+        or (c->>'suit'='moon' and c->>'symbol'='●' and c->>'suitLabel'='Mond' and c->>'color'='blue'),false) then return false;
+    end if;
+  end loop;
+  return true;
+end;
+$$;
+revoke all on function blobba_private.valid_bus_cards(jsonb) from public,anon,authenticated;
+
+-- Busfahrer has a separate, public (room-member-only) state format. Prevent
+-- malformed/massive payloads, spoofed players and invalid turn indices there.
+create or replace function blobba_private.validate_busfahrer_state_write()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare s jsonb:=new.game_state; roster jsonb; n integer;
+begin
+  if new.game_key<>'blobfahrer' or s is null or (tg_op='UPDATE' and s is not distinct from old.game_state) then return new; end if;
+  if jsonb_typeof(s) is distinct from 'object' or octet_length(s::text)>262144
+    or not coalesce(s->>'phase' in ('player-intro','questions','pyramid','summary','bus','final'),false)
+    or not blobba_private.valid_round_roster(s->'gamePlayers')
+    then raise exception 'Ungültiger Blobb-Fahrer-Spielstand';
+  end if;
+  roster:=s->'gamePlayers'; n:=jsonb_array_length(roster);
+  if not blobba_private.valid_round_index(s->'currentPlayerIndex',n)
+    or not blobba_private.valid_round_index(s->'busDriverIndex',n)
+    or not blobba_private.valid_round_index(s->'questionIndex',4)
+    or not blobba_private.valid_round_index(s->'pyramidProgress',11)
+    or not blobba_private.valid_round_index(s->'busProgress',65)
+    then raise exception 'Ungültige Zugdaten';
+  end if;
+  if not blobba_private.valid_bus_cards(s->'deck') or not blobba_private.valid_bus_cards(s->'hand')
+    or not blobba_private.valid_bus_cards(s->'pyramidCards') or not blobba_private.valid_bus_cards(s->'busCards')
+    or not blobba_private.valid_bus_cards(s->'busfahrerUsedCards')
+    or exists(select 1 from jsonb_array_elements(roster) p where not blobba_private.valid_bus_cards(p->'hand'))
+    then raise exception 'Ungültige Spielkarten'; end if;
+  if exists(select 1 from jsonb_array_elements(roster) p where not exists(
+      select 1 from public.game_members m where m.group_id=new.id and m.slot_id=p->>'id')
+    and (tg_op<>'UPDATE' or old.game_state is null or not exists(
+      select 1 from jsonb_array_elements(old.game_state->'gamePlayers') prior where prior->>'id'=p->>'id'))) then
+    raise exception 'Spielerplatz gehört nicht zur Gruppe';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function blobba_private.validate_busfahrer_state_write() from public,anon,authenticated;
+drop trigger if exists blobba_validate_busfahrer_state on public.game_groups;
+create trigger blobba_validate_busfahrer_state before insert or update of game_state on public.game_groups
+for each row execute function blobba_private.validate_busfahrer_state_write();

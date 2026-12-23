@@ -1,28 +1,5 @@
 export type LocalizedGamePrompt = { id: string; de: string; en: string }
 
-export const legacyGreenDetectiveTasks: LocalizedGamePrompt[] = [
-  { id: 'task-1', de: 'Gib der Person links von dir ein ehrliches Kompliment.', en: 'Give the person to your left a sincere compliment.' },
-  { id: 'task-2', de: 'Erfinde einen kurzen Werbeslogan für einen Gegenstand im Raum.', en: 'Invent a short advertising slogan for an object in the room.' },
-  { id: 'task-3', de: 'Stelle ein Tier pantomimisch dar, bis jemand es errät.', en: 'Mime an animal until someone guesses it.' },
-  { id: 'task-4', de: 'Halte einen zehnsekündigen Wetterbericht über diesen Raum.', en: 'Give a ten-second weather report about this room.' },
-  { id: 'task-5', de: 'Erfinde einen neuen Spitznamen für die Gruppe und erkläre ihn.', en: 'Invent a new nickname for the group and explain it.' },
-  { id: 'task-6', de: 'Summ dir eine bekannte Melodie vor und lass die anderen raten.', en: 'Hum a well-known tune and let the others guess it.' },
-  { id: 'task-7', de: 'Beschreibe deinen Lieblingsfilm, ohne seinen Titel zu nennen.', en: 'Describe your favorite movie without saying its title.' },
-  { id: 'task-8', de: 'Erzähle eine kurze Geschichte, in der die Wörter „Mond“ und „Käse“ vorkommen.', en: 'Tell a short story that includes the words “moon” and “cheese”.' },
-  { id: 'task-9', de: 'Mache fünf Sekunden lang einen möglichst dramatischen Auftritt.', en: 'Make the most dramatic entrance you can for five seconds.' },
-  { id: 'task-10', de: 'Nenne drei Dinge, die du auf eine einsame Insel mitnehmen würdest.', en: 'Name three things you would take to a deserted island.' },
-  { id: 'task-11', de: 'Erfinde eine Begrüßung und führe sie mit einer Person deiner Wahl aus.', en: 'Invent a greeting and perform it with someone of your choice.' },
-  { id: 'task-12', de: 'Erkläre eine alltägliche Sache, als wäre sie eine bahnbrechende Erfindung.', en: 'Explain an everyday object as if it were a revolutionary invention.' },
-  { id: 'task-13', de: 'Mache eine kurze Siegespose, als hättest du gerade einen Preis gewonnen.', en: 'Strike a brief victory pose as if you had just won an award.' },
-  { id: 'task-14', de: 'Erfinde einen Namen für eine neue Eissorte und beschreibe ihren Geschmack.', en: 'Invent a name for a new ice-cream flavor and describe its taste.' },
-  { id: 'task-15', de: 'Sprich deinen nächsten Satz wie eine Nachrichtensprecherin oder ein Nachrichtensprecher.', en: 'Say your next sentence like a news presenter.' },
-  { id: 'task-16', de: 'Zeichne mit dem Finger eine unsichtbare Form in die Luft und lass sie erraten.', en: 'Draw an invisible shape in the air with your finger and let the others guess it.' },
-  { id: 'task-17', de: 'Finde für zwei Personen am Tisch einen passenden Filmtitel als Duo.', en: 'Give two people at the table a movie title that suits them as a duo.' },
-  { id: 'task-18', de: 'Erkläre, warum ein völlig gewöhnlicher Gegenstand im Raum unverzichtbar ist.', en: 'Explain why a completely ordinary object in the room is indispensable.' },
-  { id: 'task-19', de: 'Erfinde eine neue Feiertagstradition und beschreibe sie in einem Satz.', en: 'Invent a new holiday tradition and describe it in one sentence.' },
-  { id: 'task-20', de: 'Lass die Gruppe zwischen zwei erfundenen Superkräften für dich wählen.', en: 'Let the group choose between two superpowers you invent for yourself.' },
-]
-
 export const greenDetectiveTasks: LocalizedGamePrompt[] = [
   { id: 'task-1', de: 'Tippe denselben Mitspieler dreimal an die Schulter.', en: 'Tap the same player on the shoulder three times.' },
   { id: 'task-2', de: 'Bringe jemanden dazu, dir ein High Five zu geben.', en: 'Get someone to give you a high five.' },
@@ -76,39 +53,6 @@ export const greenDetectiveTasks: LocalizedGamePrompt[] = [
   { id: 'task-50', de: 'Bringe jemanden dazu, dir zu widersprechen.', en: 'Get someone to disagree with you.' },
   { id: 'task-51', de: 'Bringe jemanden dazu, eine Uhrzeit zu nennen.', en: 'Get someone to say a time.' },
   { id: 'task-52', de: 'Bringe jemanden dazu, ein Tiergeräusch zu machen.', en: 'Get someone to make an animal sound.' },
-]
-
-export const legacyGreenMindReadingQuestions: LocalizedGamePrompt[] = [
-  { id: 'mind-1', de: 'Woran denkst du bei „Wurzeln“?', en: 'What comes to mind when you hear “roots”?' },
-  { id: 'mind-2', de: 'Welches Tier passt zu einem gemütlichen Sonntag?', en: 'What animal fits a cozy Sunday?' },
-  { id: 'mind-3', de: 'Was würdest du auf eine einsame Insel mitnehmen?', en: 'What would you take to a deserted island?' },
-  { id: 'mind-4', de: 'Welche Farbe verbindest du mit Sommer?', en: 'What color do you associate with summer?' },
-  { id: 'mind-5', de: 'Was gehört für dich zu einem guten Frühstück?', en: 'What belongs in a good breakfast?' },
-  { id: 'mind-6', de: 'Was fällt dir als Erstes zum Mond ein?', en: 'What is the first thing you think of when you hear “moon”?' },
-  { id: 'mind-7', de: 'Was sollte jeder einmal ausprobieren?', en: 'What should everyone try at least once?' },
-  { id: 'mind-8', de: 'Was macht einen Ort gemütlich?', en: 'What makes a place feel cozy?' },
-  { id: 'mind-9', de: 'Welches Geräusch findest du beruhigend?', en: 'What sound do you find calming?' },
-  { id: 'mind-10', de: 'Was ist ein besonders gutes Geschenk?', en: 'What makes a particularly good gift?' },
-  { id: 'mind-11', de: 'Welche Jahreszeit passt am besten zu einem Abenteuer?', en: 'Which season fits an adventure best?' },
-  { id: 'mind-12', de: 'Was macht jemanden sofort sympathisch?', en: 'What makes someone instantly likable?' },
-  { id: 'mind-13', de: 'Was braucht man für gute Musik?', en: 'What do you need for good music?' },
-  { id: 'mind-14', de: 'Welches Essen erinnert dich an Zuhause?', en: 'What food reminds you of home?' },
-  { id: 'mind-15', de: 'Was sollte man immer dabeihaben?', en: 'What should you always carry with you?' },
-  { id: 'mind-16', de: 'Welcher Name passt zu einem Haustier?', en: 'What is a good name for a pet?' },
-  { id: 'mind-17', de: 'Welcher Gegenstand wäre als Superheld nützlich?', en: 'What object would be useful to a superhero?' },
-  { id: 'mind-18', de: 'Was ist das Beste an Regen?', en: 'What is the best thing about rain?' },
-  { id: 'mind-19', de: 'Welches Wort passt zu „Freiheit“?', en: 'What word goes with “freedom”?' },
-  { id: 'mind-20', de: 'Was macht einen Ausflug unvergesslich?', en: 'What makes a day trip unforgettable?' },
-  { id: 'mind-21', de: 'Was würdest du in einem Baumhaus machen?', en: 'What would you do in a tree house?' },
-  { id: 'mind-22', de: 'Was ist morgens besonders wichtig?', en: 'What is especially important in the morning?' },
-  { id: 'mind-23', de: 'Welcher Beruf wäre lustig auszuprobieren?', en: 'What job would be fun to try?' },
-  { id: 'mind-24', de: 'Welcher Ort lädt zum Träumen ein?', en: 'What place invites you to daydream?' },
-  { id: 'mind-25', de: 'Was braucht eine richtig gute Party?', en: 'What does a really good party need?' },
-  { id: 'mind-26', de: 'Welches Getränk passt an den Strand?', en: 'What drink goes well with the beach?' },
-  { id: 'mind-27', de: 'Was würdest du mit einem freien Tag anfangen?', en: 'What would you do with a day off?' },
-  { id: 'mind-28', de: 'Was ist klein und macht trotzdem glücklich?', en: 'What is small but still makes you happy?' },
-  { id: 'mind-29', de: 'Woran denkst du bei „Schatz“?', en: 'What comes to mind when you hear “treasure”?' },
-  { id: 'mind-30', de: 'Was passt zu einem geheimen Plan?', en: 'What goes with a secret plan?' },
 ]
 
 export const greenMindReadingQuestions: LocalizedGamePrompt[] = [
