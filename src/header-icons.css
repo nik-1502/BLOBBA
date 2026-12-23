@@ -34,3 +34,42 @@
     max-width: 88px !important;
   }
 }
+
+/* The icon's three-choice menu also works in the classic dark theme. */
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  padding: 16px;
+  place-items: center;
+  background: #080613b8;
+  backdrop-filter: blur(5px);
+}
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .game-leave-dialog {
+  box-sizing: border-box;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 16px;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid #a68ae18c;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(155deg, #393051, #211a31);
+  text-align: center;
+}
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu :is(h2,p) { margin: 0; }
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .blobben-menu-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .game-button { grid-column: auto; min-height: 44px; }
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu [data-blobben-exit] { background: linear-gradient(155deg,#a74765,#6d2d47); }
+@media (orientation: landscape) {
+  html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .game-leave-dialog { width: min(660px,100%); }
+  html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .blobben-menu-actions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) .game-exit-menu .game-button { padding: 5px; font-size: clamp(.85rem,3.8vh,1.1rem); }
+}

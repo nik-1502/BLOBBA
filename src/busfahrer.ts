@@ -537,6 +537,14 @@ function resetGame() {
   feedback = { text: '', kind: 'info' }; pyramidCards = []; pyramidProgress = 0; pyramidHits = new Set<number>(); pyramidDecision = null; busCards = []; busProgress = 0; busFailed = false; busLost = false; busFeedbackPending = false; busfahrerUsedCards = []
 }
 
+/** Restart an offline round without leaving the configured players. */
+export function restartBusfahrerGame() {
+  if (!gameRoot || onlineOptions.localPlayerId || phaseTransitionRunning) return
+  playSound('ui-back')
+  resetGame()
+  renderGame()
+}
+
 function alignPyramidOfferChoices() {
   const panel = gameRoot?.querySelector<HTMLElement>('.pyramid-panel')
   const offer = panel?.querySelector<HTMLElement>('.pyramid-offer')

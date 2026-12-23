@@ -3,7 +3,7 @@ import { decodeBlobbenSave, validOfflineBlobbenState } from './blobben-save.ts'
 import './style.css'
 import { isStandaloneApp, loadInitialTheme, saveWebAppTheme, type AppTheme } from './themePreference.ts'
 import { appLanguage, setAppLanguage, startLocalization } from './localization.ts'
-import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
+import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, restartBusfahrerGame, type BusfahrerGameState } from './busfahrer.ts'
 import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState, type KlatschenPlayer } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
 import { readLocalProfileStore, saveLocalProfileStore, type ProfileStore, type StoredProfile } from './localProfileStore.ts'
@@ -110,16 +110,17 @@ document.addEventListener('click', async (event) => {
   event.preventDefault()
   event.stopImmediatePropagation()
   const isExit = navButton.dataset.action === 'back' || navButton.dataset.klatschenAction === 'exit'
-  const targetHash = isExit ? '' : activeGame === 'busfahrer' ? `${activeGame}-${setupMode}` : `${activeGame}-menu`
-  if ((appTheme === 'green' || appTheme === 'aurora') && game.id === 'klatschen-game' && isExit && navButton.dataset.action === 'back') {
-    showBlobbenExitMenu(navButton)
+  const targetHash = activeGame === 'busfahrer' ? `${activeGame}-${setupMode}` : `${activeGame}-menu`
+  if (isExit && navButton.classList.contains('header-icon-button')) {
+    showGameExitMenu(navButton)
     return
   }
   if (appTheme === 'green' || appTheme === 'aurora') {
     showGameLeaveConfirmation(navButton, isExit, targetHash)
     return
   }
-  if (!isExit && activeGame === 'klatschen') {
+  if (isExit) { await returnToGameSelection(); return }
+  if (activeGame === 'klatschen') {
     restartBlobbenInPlace()
     return
   }
@@ -127,6 +128,22 @@ document.addEventListener('click', async (event) => {
   if (setupMode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return
   void navigateWithHorizontalSlide(targetHash, 'back')
 }, true)
+
+/** Exit only the active round, not the game's player-selection screen. */
+async function returnToGameSelection() {
+  const game = activeGame
+  const mode = setupMode
+  playSound('ui-back')
+  if (mode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return
+  if (game === 'klatschen' && mode === 'offline') {
+    // Keep the latest roster and earlier resume behavior, but do not cover
+    // the lobby with a resume prompt immediately after an explicit exit.
+    players = rosterFromBlobbenState(getKlatschenState())
+    skipBlobbenResumePromptOnce = true
+  }
+  activeOnlineModal = null
+  void navigateWithHorizontalSlide(`${game}-${mode}`, 'back')
+}
 
 function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, targetHash: string) {
   if (app.querySelector('.game-leave-backdrop')) return
@@ -145,7 +162,8 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   cancel.addEventListener('click', () => { playSound('ui-back'); close() })
   confirm.addEventListener('click', async () => {
     backdrop.remove()
-    if (!isExit && activeGame === 'klatschen') {
+    if (isExit) { await returnToGameSelection(); return }
+    if (activeGame === 'klatschen') {
       restartBlobbenInPlace()
       return
     }
@@ -163,11 +181,11 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   cancel.focus({ preventScroll: true })
 }
 
-function showBlobbenExitMenu(trigger: HTMLButtonElement) {
+function showGameExitMenu(trigger: HTMLButtonElement) {
   if (app.querySelector('.game-leave-backdrop')) return
   playSound('ui-click')
   const backdrop = document.createElement('div')
-  backdrop.className = 'game-leave-backdrop blobben-game-menu'
+  backdrop.className = 'game-leave-backdrop blobben-game-menu game-exit-menu'
   const restartDisabled = setupMode === 'online' && Boolean(onlineGroup.groupId) && !onlineGroup.isHost
   backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-exit-title">
     <h2 id="blobben-exit-title">Was möchtest du tun?</h2>
@@ -177,8 +195,13 @@ function showBlobbenExitMenu(trigger: HTMLButtonElement) {
   app.append(backdrop)
   const close = () => { backdrop.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }) }
   backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.addEventListener('click', close)
-  backdrop.querySelector<HTMLButtonElement>('[data-blobben-restart]')!.addEventListener('click', () => { backdrop.remove(); restartBlobbenInPlace() })
-  backdrop.querySelector<HTMLButtonElement>('[data-blobben-exit]')!.addEventListener('click', async () => { backdrop.remove(); playSound('ui-back'); if (setupMode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return; void navigateWithHorizontalSlide('', 'back') })
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-restart]')!.addEventListener('click', () => {
+    backdrop.remove()
+    if (activeGame === 'klatschen') restartBlobbenInPlace()
+    else if (setupMode === 'offline') restartBusfahrerGame()
+    else void returnToGameSelection()
+  })
+  backdrop.querySelector<HTMLButtonElement>('[data-blobben-exit]')!.addEventListener('click', () => { backdrop.remove(); void returnToGameSelection() })
   backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); close() } else trapBlobbenMenuFocus(event, backdrop) })
   backdrop.querySelector<HTMLButtonElement>('[data-blobben-cancel]')!.focus({ preventScroll: true })
 }
