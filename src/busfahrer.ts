@@ -220,9 +220,14 @@ export function applyBusfahrerState(state: BusfahrerGameState) {
   suppressStatePublish = false
   schedulePendingAdvance()
   if (!previous) return
-  const drewCard = state.pyramidProgress > previous.pyramidProgress
-  if (drewCard) playSound('pyramid-card-reveal')
-  if (state.feedback.text !== previous.feedback.text && state.feedback.kind !== 'info') playSound(state.feedback.kind === 'success' ? 'correct' : 'wrong')
+  const drewPyramidCard = state.pyramidProgress > previous.pyramidProgress
+  const drewAnswerCard = state.currentPlayerIndex === previous.currentPlayerIndex &&
+    ((state.phase === 'questions' && previous.phase === 'questions' && state.hand.length > previous.hand.length) ||
+     (state.phase === 'bus' && previous.phase === 'bus' && state.busCards.length > previous.busCards.length))
+  if (drewAnswerCard && state.feedback.kind !== 'info') {
+    playSound(state.feedback.kind === 'success' ? 'answer-correct' : 'answer-wrong')
+  } else if (drewPyramidCard) playSound('pyramid-card-reveal')
+  else if (state.feedback.text !== previous.feedback.text && state.feedback.kind !== 'info') playSound(state.feedback.kind === 'success' ? 'correct' : 'wrong')
   if (state.currentPlayerIndex !== previous.currentPlayerIndex) playSound('player-change')
   if (state.phase === 'final' && previous.phase !== 'final') playSound('game-finish')
 }
@@ -315,7 +320,7 @@ function answerQuestion(choice: string) {
   if (answered) return
   const card = drawCard()
   const correct = evaluateQuestion(choice, card)
-  playSound(correct ? 'correct' : 'wrong')
+  playSound(correct ? 'answer-correct' : 'answer-wrong')
   hand.push(card)
   questionResults.push(correct)
   if (!correct) currentPlayer().drinks += 1
@@ -398,6 +403,7 @@ function assignPyramidDrinks(targetIndex: number) {
   gamePlayers[targetIndex]!.drinks += pyramidDecision.drinks
   feedback = { text: `${gamePlayers[targetIndex]!.name}: ${safeCount(pyramidDecision.drinks)} Schluck${pyramidDecision.drinks === 1 ? '' : 'e'}.`, kind: 'success', playerName: gamePlayers[targetIndex]!.name, drinks: pyramidDecision.drinks }
   pyramidDecision = null
+  playSound('ui-confirm')
   renderGame()
 }
 
@@ -422,12 +428,14 @@ function finishPlayerPyramid() {
     const tiedLeaders = cardLeaders.filter(({ player }) => player.drinks === mostDrinks)
     busDriverIndex = tiedLeaders[Math.floor(Math.random() * tiedLeaders.length)]!.index
     phase = 'summary'
+    playSound('success')
     feedback = { text: '', kind: 'info' }
   }
   renderGameWithSlide('forward')
 }
 
 function startBus() {
+  playSound('nav-open')
   currentPlayerIndex = busDriverIndex
   deck = createDeck(1)
   phase = 'bus'; busCards = []; busProgress = 0; busFailed = false; busLost = false; busFeedbackPending = false; busfahrerUsedCards = []
@@ -491,13 +499,13 @@ function answerBus(choice: string) {
         ? card.numericValue < previousCard!.numericValue
         : card.numericValue === previousCard!.numericValue
   if (!correct) {
-    playSound('wrong')
+    playSound('answer-wrong')
     feedback = { text: 'Falsch – trinken.', kind: 'error' }
     currentPlayer().drinks += 1
     busFailed = true; renderGame(); return
   }
   busProgress += 1
-  playSound('correct')
+  playSound('answer-correct')
   feedback = busProgress === busRoundLength
     ? { text: 'Geschafft! Du bist aus dem Bus.', kind: 'success' }
     : { text: 'Richtig!', kind: 'success' }

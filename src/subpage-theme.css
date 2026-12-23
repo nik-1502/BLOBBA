@@ -534,7 +534,7 @@ html.is-ipad-standalone .busfahrer-page :is(.end-actions, .klatschen-summary-act
 }
 
 /* Project-wide dialogs and overlays within subpages. */
-.busfahrer-page :is(.setup-modal-backdrop, .klatschen-held-dialog-backdrop, .klatschen-players-backdrop) {
+.busfahrer-page :is(.setup-modal-backdrop, .klatschen-held-dialog-backdrop) {
   background: rgba(48, 20, 10, .64);
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);

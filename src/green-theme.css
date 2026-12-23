@@ -413,7 +413,7 @@ html[data-theme-choice='green'] .busfahrer-page .sound-toggle input:checked + sp
   background: var(--green-primary);
 }
 
-html[data-theme-choice='green'] .busfahrer-page :is(.setup-modal-backdrop, .klatschen-held-dialog-backdrop, .klatschen-players-backdrop) {
+html[data-theme-choice='green'] .busfahrer-page :is(.setup-modal-backdrop, .klatschen-held-dialog-backdrop) {
   background: rgba(0, 29, 32, .65);
 }
 

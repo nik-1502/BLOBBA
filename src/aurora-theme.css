@@ -290,7 +290,7 @@ html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.avatar-
 html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.profile-preview,.player-turn-avatar) {
   filter:drop-shadow(0 8px 18px #72ede52d);
 }
-html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.setup-modal-backdrop,.klatschen-held-dialog-backdrop,.klatschen-players-dialog-backdrop,.klatschen-detective-backdrop,.game-leave-backdrop) {
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.setup-modal-backdrop,.klatschen-held-dialog-backdrop,.klatschen-detective-backdrop,.game-leave-backdrop) {
   background:#06101ac2; backdrop-filter:blur(8px);
 }
 html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page :is(.klatschen-global-rule,.pyramid-offer-question) {

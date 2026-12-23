@@ -730,10 +730,12 @@ function handleClick(event: Event) {
   const nav = target.closest<HTMLButtonElement>('button')
   if (options.actionsLocked?.() && !['players','close-players','settings'].includes(nav?.dataset.klatschenAction ?? '') && nav?.dataset.action !== 'back') return
   if (target.classList.contains('klatschen-players-backdrop')) {
+    playSound('panel-close')
     playersDialogOpen = false
     render(); return
   }
   if (target.classList.contains('klatschen-held-dialog-backdrop')) {
+    playSound('panel-close')
     state.openedHeldCardId = null
     state.openedHeldCardOwnerId = null
     render(); publish(); return
@@ -744,20 +746,21 @@ function handleClick(event: Event) {
     const owner = state.players.find((player) => player.id === button.dataset.klatschenOwner)
     const isPartnerStatus = button.dataset.klatschenHeld === 'partner-status' && Boolean(owner?.partnerIds.length)
     if (!canControl() || !owner || (!isPartnerStatus && !owner.heldCards.includes(button.dataset.klatschenHeld))) return
+    playSound('card-info-open')
     state.openedHeldCardId = button.dataset.klatschenHeld
     state.openedHeldCardOwnerId = owner.id
     render(); publish(); return
   }
   if (button.dataset.klatschenTarget !== undefined) return selectTarget(Number(button.dataset.klatschenTarget))
   const action = button.dataset.klatschenAction
-  if (action === 'settings') { playSound('ui-click'); options.onSettings?.(); return }
+  if (action === 'settings') { playSound('settings-open'); options.onSettings?.(); return }
   if (action === 'detective-open' && canControl() && state.phase === 'card' && state.currentCardId === 'green-detective' && state.currentDetectiveTask) {
     state.openedDetectiveTask = true
-    playSound('ui-click'); render(); publish(); return
+    playSound('card-info-open'); render(); publish(); return
   }
   if (action === 'detective-done' && canControl() && state.phase === 'card') {
     state.openedDetectiveTask = false
-    playSound('ui-confirm'); render(); publish(); return
+    playSound('panel-close'); render(); publish(); return
   }
   if (action === 'detective-review-continue' && canControl() && state.phase === 'turn' && state.detectiveReviewPending && currentPlayer().detectiveTask) {
     currentPlayer().detectiveTask = null
@@ -778,15 +781,16 @@ function handleClick(event: Event) {
     playSound('ui-confirm')
     render(); publish(); return
   }
-  if (action === 'players') { playSound('ui-click'); playersDialogOpen = true; render(); return }
-  if (action === 'close-players') { playSound('ui-back'); playersDialogOpen = false; render(); return }
+  if (action === 'players') { playSound('roster-open'); playersDialogOpen = true; render(); return }
+  if (action === 'close-players') { playSound('panel-close'); playersDialogOpen = false; render(); return }
   if (action === 'draw') drawCard()
   if (action === 'next') nextTurn()
   if (action === 'choose-partner' && canControl() && state.phase === 'card' && state.currentCardId === 'clap-partner' && eligiblePartnerIndexes(state.players, state.currentPlayerIndex).length > 0) {
+    playSound('roster-open')
     state.selectedTargetIndex = -1
     render(); publish()
   }
-  if (action === 'cancel-held') { state.openedHeldCardId = null; state.openedHeldCardOwnerId = null; render(); publish() }
+  if (action === 'cancel-held') { playSound('panel-close'); state.openedHeldCardId = null; state.openedHeldCardOwnerId = null; render(); publish() }
   if (action === 'remove-held' && canControl() && state.openedHeldCardId) {
     const owner = state.players.find((player) => player.id === state.openedHeldCardOwnerId)
     if (!owner) return
@@ -1082,6 +1086,8 @@ function render() {
     const header = `<header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action ipad-pwa-header-button header-icon-button" type="button" data-action="back" aria-label="Beenden" title="Beenden">${headerIcon('exit')}</button><div><p>BLOBBA präsentiert</p><h1>BLOBBEN</h1>${tvHeader ? globalRule : ''}</div>${rightButton}</header>`
     root.innerHTML = `<div class="busfahrer-shell klatschen-shell">${header}${tvHeader ? '' : globalRule}<div class="klatschen-stage">${content}</div></div>`
   }
+  // Apply blur directly to the board siblings; the dialog remains sharp.
+  root.querySelector('.klatschen-play-screen, .klatschen-card-screen')?.classList.toggle('is-players-dialog-open', playersDialogOpen)
   updateMiddleLayout()
   positionDrawAnimation()
   window.cancelAnimationFrame(layoutFrame ?? 0)

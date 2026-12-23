@@ -97,7 +97,10 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-partner-dialog-list .klatschen-avatar { width: 42px; height: 42px; flex: 0 0 42px; }
 .klatschen-partner-dialog-list strong { min-width: 0; overflow: hidden; font-size: clamp(1.08rem,3.2vw,1.28rem); text-overflow: ellipsis; white-space: nowrap; }
 .klatschen-partner-dialog > .game-button { width: min(220px,100%); min-height: 44px; }
-.klatschen-players-backdrop { position: absolute; inset: 0; z-index: 21; display: grid; padding: 12px; place-items: center; background: rgba(4,2,10,.72); backdrop-filter: blur(5px); }
+.klatschen-players-backdrop { position: absolute; inset: 0; z-index: 21; display: grid; padding: 12px; place-items: center; background: transparent; }
+/* Blur the actual board content rather than tinting it. This also works
+   on WebKit/TV compositors that skip a fully transparent backdrop filter. */
+:is(.klatschen-play-screen,.klatschen-card-screen).is-players-dialog-open > :not(.klatschen-players-backdrop) { filter: blur(7px) !important; pointer-events: none; }
 .klatschen-players-dialog { --partner-group-green: #267a00; --partner-group-orange: #d56a00; --partner-group-yellow: #c99b00; --partner-group-red: #c6283d; --partner-group-purple: #7b3fc6; --partner-group-pink: #c72c85; --partner-group-turquoise: #008f91; --partner-group-brown: #8a5428; --partner-group-lime: #6cae00; display: flex; width: min(560px,100%); max-height: 100%; padding: clamp(16px,4vw,28px); border: 2px solid rgba(255,255,255,.25); border-radius: 22px; box-sizing: border-box; flex-direction: column; gap: 14px; color: #fff; background: linear-gradient(145deg,#49346c,#251d33); box-shadow: 0 24px 70px rgba(0,0,0,.55); overflow: hidden; }
 .klatschen-players-dialog h2 { margin: 0; text-align: center; }
 .klatschen-player-card-table { display: flex; padding: 2px; flex-direction: column; gap: 12px; overflow: auto; }

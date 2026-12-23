@@ -152,7 +152,7 @@ async function returnToGameSelection() {
 
 function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, targetHash: string) {
   if (app.querySelector('.game-leave-backdrop')) return
-  playSound('ui-click')
+  playSound('panel-open')
   const backdrop = document.createElement('div')
   backdrop.className = 'game-leave-backdrop'
   backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="game-leave-title" aria-describedby="game-leave-description">
@@ -164,7 +164,7 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
   const cancel = backdrop.querySelector<HTMLButtonElement>('[data-leave-cancel]')!
   const confirm = backdrop.querySelector<HTMLButtonElement>('[data-leave-confirm]')!
   const close = () => { backdrop.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }) }
-  cancel.addEventListener('click', () => { playSound('ui-back'); close() })
+  cancel.addEventListener('click', () => { playSound('panel-close'); close() })
   confirm.addEventListener('click', async () => {
     backdrop.remove()
     if (isExit) { await returnToGameSelection(); return }
@@ -188,7 +188,7 @@ function showGameLeaveConfirmation(trigger: HTMLButtonElement, isExit: boolean, 
 
 function showGameExitMenu(trigger: HTMLButtonElement) {
   if (app.querySelector('.game-leave-backdrop')) return
-  playSound('ui-click')
+  playSound('panel-open')
   const backdrop = document.createElement('div')
   backdrop.className = 'game-leave-backdrop blobben-game-menu game-exit-menu'
   const restartDisabled = setupMode === 'online' && Boolean(onlineGroup.groupId) && !onlineGroup.isHost
@@ -387,7 +387,7 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
     if (!button) return
     if (button.hasAttribute('data-menu-close')) { close(); return }
-    if (button.hasAttribute('data-menu-apply')) { applyUsedReview(); close(); return }
+    if (button.hasAttribute('data-menu-apply')) { playSound('ui-confirm'); applyUsedReview(); close(); return }
     if (button.hasAttribute('data-menu-restart')) {
       close()
       showGameLeaveConfirmation(trigger ?? button, false, 'klatschen-menu')
@@ -470,21 +470,24 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
       return
     }
     if (button.dataset.menuView) {
+      playSound(button.dataset.menuView === 'players' ? 'roster-open' : button.dataset.menuView === 'menu' ? 'panel-close' : 'panel-open')
       view = button.dataset.menuView as typeof view
       if (view === 'players') draftPlayers = getKlatschenState().players.map((player, index) => ({ ...player, name: player.name.trim() || defaultPlayerName(index + 1) }))
       editingAvatarId = null
       error = ''
       draw(); return
     }
-    if (button.dataset.removePlayer !== undefined) { draftPlayers = draftPlayers.filter((player) => player.id !== button.dataset.removePlayer); draw(); return }
-    if (button.dataset.editPlayerAvatar !== undefined) { editingAvatarId = button.dataset.editPlayerAvatar; draw(); return }
-    if (button.hasAttribute('data-close-player-avatar')) { editingAvatarId = null; draw(); return }
+    if (button.dataset.removePlayer !== undefined) { playSound('player-remove'); draftPlayers = draftPlayers.filter((player) => player.id !== button.dataset.removePlayer); draw(); return }
+    if (button.dataset.editPlayerAvatar !== undefined) { playSound('panel-open'); editingAvatarId = button.dataset.editPlayerAvatar; draw(); return }
+    if (button.hasAttribute('data-close-player-avatar')) { playSound('panel-close'); editingAvatarId = null; draw(); return }
     if (button.dataset.playerAvatarId && editingAvatarId) {
+      playSound('avatar-select')
       const player = draftPlayers.find((item) => item.id === editingAvatarId)
       if (player) { player.avatar = avatarSource(button.dataset.playerAvatarId); player.avatarColor = avatarColor(button.dataset.playerAvatarId) }
       editingAvatarId = null; draw(); return
     }
     if (button.hasAttribute('data-menu-add')) {
+      playSound('player-add')
       const setup = createLocalPlayer(draftPlayers.length + 1, draftPlayers.map((player) => avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null))
       draftPlayers.push({ id: setup.profileId, name: setup.name, avatar: setup.avatar, avatarColor: setup.avatarColor, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
       draw()
@@ -496,6 +499,7 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
       return
     }
     if (button.hasAttribute('data-menu-save-players')) {
+      playSound('ui-confirm')
       const state = getKlatschenState()
       const oldPlayers = state.players
       const oldCurrent = oldPlayers[state.currentPlayerIndex]!
@@ -2019,7 +2023,7 @@ function bindHomeGameSlide(button: HTMLButtonElement, game: GameKey, route: stri
     if (moved || opening || isPageTransitionRunning) return
     event.preventDefault()
     opening = true
-    game === 'busfahrer' ? playActionSound('select') : playSound('ui-click')
+    playSound('nav-open')
     if (appTheme === 'green' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       button.classList.add('is-tap-feedback')
       await new Promise<void>((resolve) => window.setTimeout(resolve, 140))
@@ -2140,7 +2144,7 @@ function resumeLastOfflineGame() {
     players = rosterFromSavedPlayers(saved.gamePlayers)
   }
   gamePlayerSnapshot = players.map(player => ({ ...player }))
-  playSound('ui-confirm')
+  playSound('nav-open')
   void navigateWithHorizontalSlide(activeGame, 'forward')
 }
 
@@ -2328,8 +2332,8 @@ function renderHome() {
   const homeLogo = app.querySelector<HTMLImageElement>('.hero-logo, .aurora-mascot')!
   homeLogo.addEventListener('load', alignHomeHeaderButtons, { once: true })
   requestAnimationFrame(alignHomeHeaderButtons)
-  app.querySelector<HTMLButtonElement>('.home-user-button')!.addEventListener('click', () => { playSound('ui-click'); void navigateWithHorizontalSlide('profile', 'forward') })
-  app.querySelector<HTMLButtonElement>('.home-settings-button')!.addEventListener('click', () => { playSound('ui-click'); void navigateWithHorizontalSlide('settings', 'forward') })
+  app.querySelector<HTMLButtonElement>('.home-user-button')!.addEventListener('click', () => { playSound('nav-open'); void navigateWithHorizontalSlide('profile', 'forward') })
+  app.querySelector<HTMLButtonElement>('.home-settings-button')!.addEventListener('click', () => { playSound('settings-open'); void navigateWithHorizontalSlide('settings', 'forward') })
   bindHomeGameSlide(app.querySelector<HTMLButtonElement>('.blobfahrer-home-button')!, 'busfahrer', 'busfahrer-menu')
   bindHomeGameSlide(app.querySelector<HTMLButtonElement>('.klatschen-home-button')!, 'klatschen', 'klatschen-menu')
   app.querySelector<HTMLInputElement>('.game-search input')!.addEventListener('input', (event) => {
@@ -2337,20 +2341,20 @@ function renderHome() {
     updateHomeFilters()
   })
   app.querySelector<HTMLButtonElement>('.categories-filter-button')!.addEventListener('click', () => {
-    playSound('ui-click')
+    playSound(categoryMenuOpen ? 'panel-close' : 'panel-open')
     categoryMenuOpen = !categoryMenuOpen
     updateCategoryMenu()
   })
   app.querySelectorAll<HTMLButtonElement>('.category-chip').forEach((button) => {
     button.addEventListener('click', () => {
-      playSound('ui-click')
+      playSound('ui-select')
       selectedHomeCategory = button.dataset.homeCategory as HomeGameCategory
       updateCategoryMenu()
       updateHomeFilters()
     })
   })
   app.querySelector<HTMLButtonElement>('.favorites-filter-button')!.addEventListener('click', () => {
-    playSound('ui-click')
+    playSound(favoritesOnly ? 'toggle-off' : 'toggle-on')
     favoritesOnly = !favoritesOnly
     updateHomeFilters()
   })
@@ -2404,12 +2408,12 @@ function renderSettingsPlaceholder() {
   themeOptions.forEach((option) => option.addEventListener('change', () => {
     if (!option.checked) return
     applyAppTheme(option.value as AppTheme)
-    playSound('ui-confirm')
+    playSound('ui-select')
   }))
   enabled.addEventListener('change', () => {
     setSoundEffectsEnabled(enabled.checked)
     volume.disabled = !enabled.checked
-    if (enabled.checked) playSound('ui-confirm')
+    if (enabled.checked) playSound('toggle-on')
   })
   volume.addEventListener('input', () => {
     const value = Number(volume.value)
@@ -2417,7 +2421,7 @@ function renderSettingsPlaceholder() {
     setSoundEffectsVolume(value / 100)
     output.value = `${value} %`
   })
-  volume.addEventListener('change', () => playSound('ui-confirm'))
+  volume.addEventListener('change', () => playSound('ui-select'))
 }
 
 function normalizeGameSearch(value: string) {
@@ -2664,12 +2668,12 @@ function renderCardPresetDeleteDialog(presetId: string) {
 
 function bindSetupUtilityActions() {
   app.querySelector<HTMLButtonElement>('[data-setup-info]')?.addEventListener('click', () => {
-    playSound('ui-click')
+    playSound('panel-open')
     setupUtilityModal = 'info'
     renderModeMenu()
   })
   app.querySelector<HTMLButtonElement>('[data-setup-rules]')?.addEventListener('click', () => {
-    playSound('ui-click')
+    playSound('settings-open')
     setupRulesSnapshot = { difficulty: busfahrerDifficulty, cardCounts: { ...blobbenCardCounts } }
     cardRulesView = 'presets'
     cardPresetNameDialogOpen = false
@@ -3029,7 +3033,7 @@ function renderOnlineModal() {
 
 function bindSetupModeSwitch() {
   app.querySelectorAll<HTMLButtonElement>('[data-setup-mode]').forEach((button) => button.addEventListener('click', async () => {
-    playSound('ui-click')
+    playSound('ui-select')
     if (button.dataset.setupMode === 'offline' && !await leaveCurrentOnlineGroup()) return
     setupMode = button.dataset.setupMode === 'online' ? 'online' : 'offline'
     if (setupMode === 'offline') {
@@ -3095,20 +3099,20 @@ function bindOfflineSetup() {
     })
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-edit-player-avatar]').forEach((button) => button.addEventListener('click', () => {
-    playSound('ui-click')
+    playSound('panel-open')
     editingPlayerId = null
     avatarEditorPlayerId = button.dataset.editPlayerAvatar ?? null
     renderModeMenu()
   }))
   app.querySelector<HTMLButtonElement>('[data-close-player-avatar]')?.addEventListener('click', () => {
-    playSound('ui-back')
+    playSound('panel-close')
     avatarEditorPlayerId = null
     renderModeMenu()
   })
   app.querySelectorAll<HTMLButtonElement>('[data-player-avatar-id]').forEach((button) => button.addEventListener('click', () => {
     const avatarId = button.dataset.playerAvatarId
     if (!avatarId || !avatarEditorPlayerId || button.disabled) return
-    playActionSound('select')
+    playSound('avatar-select')
     players = players.map((player) => player.id === avatarEditorPlayerId
       ? { ...player, avatarId, avatar: avatarSource(avatarId), avatarColor: avatarColor(avatarId) }
       : player)
@@ -3897,7 +3901,7 @@ function bindOnlineModal() {
     if (!button.dataset.onlineAvatarId || reservedOnlineAvatarIds().has(button.dataset.onlineAvatarId)) return
     onlineNotice = ''
     onlineIdentityDraft = { ...currentOnlineProfile(), avatarId: button.dataset.onlineAvatarId }
-    playSound('ui-confirm')
+    playSound('avatar-select')
     activeOnlineModal = null
     renderModeMenu()
   }))
@@ -4233,7 +4237,10 @@ function renderProfileEditor() {
     }
   })
   app.querySelectorAll<HTMLButtonElement>('[data-avatar-id]').forEach((button) => button.addEventListener('click', () => {
-    selectedAvatarId = button.dataset.avatarId || DEFAULT_AVATAR_ID
+    const nextAvatarId = button.dataset.avatarId || DEFAULT_AVATAR_ID
+    if (nextAvatarId === selectedAvatarId) return
+    playSound('avatar-select')
+    selectedAvatarId = nextAvatarId
     app.querySelectorAll<HTMLButtonElement>('[data-avatar-id]').forEach((choice) => {
       const selected = (choice.dataset.avatarId || null) === visibleAvatarId(selectedAvatarId)
       choice.classList.toggle('is-selected', selected)

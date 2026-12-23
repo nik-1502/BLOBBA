@@ -20,3 +20,9 @@ test('Studio supplies a distinct encoded sample for every audio cue', () => {
   })
   assert.equal(new Set(hashes).size, cueNames.length)
 })
+
+test('Niklas’s approved card-circle deal recording stays unchanged', () => {
+  const data = readFileSync(new URL('blobben-card-deal.mp3', studio))
+  const gitBlob = createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex')
+  assert.equal(gitBlob, '4f59e55540d5463ab9fd2a50408cf5e8c5ba3f78')
+})

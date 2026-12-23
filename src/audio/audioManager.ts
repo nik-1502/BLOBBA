@@ -1,5 +1,7 @@
 // Studio effects are original rendered samples. The previous sound design
 // remains recoverable from the release documented in assets/audio/studio/README.md.
+import { cueVariation, inferControlSound } from './soundPolicy.ts'
+
 const soundFiles = import.meta.glob<string>('../assets/audio/studio/*.mp3', {
   eager: true, import: 'default', query: '?url',
 })
@@ -9,6 +11,9 @@ export type SoundName =
   | 'game-start' | 'card-draw' | 'blobben-card-draw' | 'pyramid-card-reveal' | 'card-flip' | 'correct' | 'wrong'
   | 'success' | 'player-change' | 'notification' | 'favorite-on'
   | 'favorite-off' | 'collect-card' | 'remove-card' | 'game-finish' | 'blobben-card-deal'
+  | 'nav-open' | 'panel-open' | 'panel-close' | 'settings-open' | 'roster-open'
+  | 'ui-select' | 'toggle-on' | 'toggle-off' | 'player-add' | 'player-remove'
+  | 'avatar-select' | 'card-info-open' | 'step-up' | 'step-down' | 'answer-correct' | 'answer-wrong'
 
 export type ActionSoundCategory = 'back' | 'continue' | 'select' | 'add-player' | 'remove-player' | 'start-game'
 
@@ -24,6 +29,7 @@ const buffers = new Map<string, AudioBuffer>()
 const loading = new Map<string, Promise<AudioBuffer | null>>()
 const pendingCues = new Map<SoundName, symbol>()
 const activeSources = new Map<SoundName, AudioBufferSourceNode>()
+const cuePlayCounts = new Map<SoundName, number>()
 const mediaFallback = new Map<SoundName, HTMLAudioElement>()
 let enabled = readStored(ENABLED_KEY, 'false') === 'true'
 const isAppleMobile = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
@@ -225,11 +231,18 @@ function playBuffer(name: SoundName, sample: AudioBuffer) {
   configureEffectsSession(true)
   const source = context.createBufferSource()
   source.buffer = sample
-  source.connect(master)
+  const count = cuePlayCounts.get(name) ?? 0
+  cuePlayCounts.set(name, count + 1)
+  const variation = cueVariation(name, count)
+  source.playbackRate.value = variation.rate
+  const cueGain = context.createGain()
+  cueGain.gain.value = variation.gain
+  source.connect(cueGain).connect(master)
   activeSources.set(name, source)
   source.addEventListener('ended', () => {
     if (activeSources.get(name) === source) activeSources.delete(name)
     source.disconnect()
+    cueGain.disconnect()
     releaseEffectsSessionWhenIdle()
   }, { once: true })
   source.start(context.currentTime + (isAppleMobile ? .025 : 0))
@@ -288,10 +301,10 @@ window.addEventListener('pagehide', suspendEffects)
 
 const actionSoundMap: Record<ActionSoundCategory, SoundName> = {
   back: 'ui-back',
-  continue: 'ui-confirm',
-  select: 'ui-click',
-  'add-player': 'ui-confirm',
-  'remove-player': 'ui-delete',
+  continue: 'ui-select',
+  select: 'ui-select',
+  'add-player': 'player-add',
+  'remove-player': 'player-remove',
   'start-game': 'game-start',
 }
 
@@ -303,18 +316,6 @@ export function playActionSound(category: ActionSoundCategory) {
   playSound(actionSoundMap[category])
 }
 
-function inferButtonSound(button: HTMLButtonElement | HTMLAnchorElement): ActionSoundCategory {
-  const data = button instanceof HTMLButtonElement ? button.dataset : button.dataset
-  const action = [data.action, data.klatschenAction, ...Object.keys(data), button.textContent, button.getAttribute('aria-label')]
-    .filter(Boolean).join(' ').toLocaleLowerCase('de')
-  if (/spieler.*hinzuf|add.player/.test(action)) return 'add-player'
-  if (/spieler.*entfern|remove.player|löschen/.test(action)) return 'remove-player'
-  if (/abbrechen|schließen|zurück|beenden|neustart|neu starten|erneut spielen|logout|\bnein\b|cancel|close|back|exit|restart|keep-pyramid/.test(action)) return 'back'
-  if (/spiel starten|start-game/.test(action)) return 'start-game'
-  if (/\bja\b|weiter|bestät|fertig|speichern|erstellen|beitreten|starten|nächste|karte ziehen|karte aufdecken|kopieren|einladen|login|registrieren/.test(action)) return 'continue'
-  return 'select'
-}
-
 document.addEventListener('click', () => {
   clickDispatchActive = true
   soundPlayedForClick = false
@@ -324,9 +325,16 @@ document.addEventListener('click', () => {
 document.addEventListener('click', (event) => {
   const control = (event.target as HTMLElement | null)?.closest<HTMLButtonElement | HTMLAnchorElement>('button, a.game-button')
   if (control && !soundPlayedForClick && !(control instanceof HTMLButtonElement && control.disabled)) {
-    playActionSound(inferButtonSound(control))
+    const cue = inferControlSound(control.dataset, [control.textContent, control.getAttribute('aria-label')].filter(Boolean).join(' '))
+    if (cue) playSound(cue)
   }
   clickDispatchActive = false
   soundPlayedForClick = false
 })
 
+
+document.addEventListener('change', event => {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox' || input.disabled || input.hasAttribute('data-sound-enabled')) return
+  playSound(input.checked ? 'toggle-on' : 'toggle-off')
+})
