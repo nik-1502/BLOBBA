@@ -18,7 +18,7 @@ const translations: Record<string, string> = {
   'Abbrechen': 'Cancel', 'Schließen': 'Close', 'Löschen': 'Delete', 'Übernehmen': 'Apply',
   'Ja': 'Yes', 'Nein': 'No', 'Spiele': 'Games', 'Spiele suchen': 'Search games',
   'Kategorien': 'Categories', 'Kategorie': 'Category', 'Favoriten': 'Favorites', 'Alle': 'All',
-  'Spieler': 'Players', 'Mitspieler': 'Players', 'Spiel starten': 'Start game', 'Jetzt starten': 'Start now',
+  'Spieler': 'Players', 'Mitspieler': 'Players', 'Spiel starten': 'Start game', 'Spiel fortsetzen': 'Resume game', 'Spiel fortsetzen?': 'Resume game?', 'Möchtest du dein letztes Blobben-Spiel weiterspielen?': 'Would you like to continue your last Blobben game?', 'Jetzt starten': 'Start now',
   'Neuer Spieler': 'New player', 'Spieler hinzufügen': 'Add player', 'Spielername': 'Player name',
   'Online-Gruppe': 'Online group', 'Spielmodus': 'Game mode', 'Offline-Spieler': 'Offline players',
   'Hellmodus': 'Light mode', 'Dunkelmodus': 'Dark mode', 'Dunkelmodus neu': 'New dark mode',

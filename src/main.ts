@@ -48,6 +48,7 @@ import './aurora-theme.css'
 import './aurora-landscape.css'
 import './tv.css'
 import './header-icons.css'
+import './lobby-resume.css'
 import { headerIcon } from './headerIcons.ts'
 import { installTvNavigation, isTvBrowser } from './tvNavigation.ts'
 import { installAppUpdates } from './appUpdates.ts'
@@ -138,8 +139,14 @@ async function returnToGameSelection() {
   if (game === 'klatschen' && mode === 'offline') {
     // Keep the latest roster and earlier resume behavior, but do not cover
     // the lobby with a resume prompt immediately after an explicit exit.
-    players = rosterFromBlobbenState(getKlatschenState())
+    const state = getKlatschenState()
+    saveBlobbenGame(state, true)
+    players = rosterFromBlobbenState(state)
     skipBlobbenResumePromptOnce = true
+  } else if (game === 'busfahrer' && mode === 'offline') {
+    const state = getBusfahrerState()
+    saveBusfahrerGame(state)
+    players = rosterFromSavedPlayers(state.gamePlayers)
   }
   activeOnlineModal = null
   void navigateWithHorizontalSlide(`${game}-${mode}`, 'back')
@@ -1605,7 +1612,11 @@ function setupPlayerFromMember(member: OnlineMember): SetupPlayer {
 }
 
 function rosterFromBlobbenState(state: KlatschenGameState): SetupPlayer[] {
-  return state.players.map((player) => ({
+  return rosterFromSavedPlayers(state.players)
+}
+
+function rosterFromSavedPlayers(savedPlayers: { id: string; name: string; avatar: string; avatarColor: string }[]): SetupPlayer[] {
+  return savedPlayers.map((player) => ({
     id: player.id, profileId: player.id, name: player.name,
     avatarId: avatarOptions.find((option) => option.src === avatarDisplaySource(player.avatar, true))?.id ?? null,
     avatar: player.avatar, avatarColor: player.avatarColor,
@@ -2115,6 +2126,31 @@ function restartBlobbenInPlace() {
   restartKlatschenGame()
 }
 
+function hasLastOfflineGame() {
+  if (activeGame === 'klatschen') return Boolean(loadBlobbenGame())
+  const saved = loadBusfahrerGame()
+  return Boolean(saved && saved.phase !== 'final')
+}
+
+function resumeLastOfflineGame() {
+  if (setupMode !== 'offline' || isPageTransitionRunning) return
+  if (activeGame === 'klatschen') {
+    const saved = loadBlobbenGame()
+    if (!saved) { renderModeMenu(); return }
+    resumeBlobbenState = saved
+    players = rosterFromBlobbenState(saved)
+    blobbenResumeDismissed = true
+  } else {
+    const saved = loadBusfahrerGame()
+    if (!saved || saved.phase === 'final') { renderModeMenu(); return }
+    resumeBusfahrerState = saved
+    players = rosterFromSavedPlayers(saved.gamePlayers)
+  }
+  gamePlayerSnapshot = players.map(player => ({ ...player }))
+  playSound('ui-confirm')
+  void navigateWithHorizontalSlide(activeGame, 'forward')
+}
+
 function showBlobbenResumeConfirmation() {
   if (blobbenResumeDismissed || activeGame !== 'klatschen' || setupMode !== 'offline' || !loadBlobbenGame()) return
   const backdrop = document.createElement('div')
@@ -2130,12 +2166,8 @@ function showBlobbenResumeConfirmation() {
   const dismiss = () => { blobbenResumeDismissed = true; backdrop.remove() }
   no.addEventListener('click', () => { playSound('ui-back'); dismiss() })
   yes.addEventListener('click', () => {
-    const saved = loadBlobbenGame()
     dismiss()
-    if (!saved) return
-    playSound('ui-confirm')
-    resumeBlobbenState = saved
-    void navigateWithHorizontalSlide('klatschen', 'forward')
+    resumeLastOfflineGame()
   })
   backdrop.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); dismiss() }
@@ -2175,9 +2207,9 @@ function renderPage() {
 
   if (routeBase === '#busfahrer') {
     activeGame = 'busfahrer'
-    const snapshot = gamePlayerSnapshot.length ? gamePlayerSnapshot : players
     const isOnlineGame = setupMode === 'online' && Boolean(onlineGroup.groupId)
     const savedState = !isOnlineGame ? resumeBusfahrerState ?? (rerenderingBusfahrerGame ? loadBusfahrerGame() : null) : null
+    const snapshot = savedState ? rosterFromSavedPlayers(savedState.gamePlayers) : gamePlayerSnapshot.length ? gamePlayerSnapshot : players
     resumeBusfahrerState = null
     app.innerHTML = '<main class="busfahrer-page" id="busfahrer-game"></main>'
     unmountCurrentPage = mountBusfahrer(app.querySelector<HTMLElement>('#busfahrer-game')!, snapshot.map(({ profileId, name, avatar, avatarColor }) => ({ id: profileId, name, avatar, avatarColor })), {
@@ -2894,7 +2926,10 @@ function renderOfflineSetupContent() {
     ${renderLobbyHeading('Spieler', players.length)}
     ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' || appTheme === 'aurora' })}
     <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
-    <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
+    <div class="lobby-round-actions">
+      <button class="game-button setup-resume-game" type="button" data-resume-game ${hasLastOfflineGame() ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 5v6h6"/><path d="M12 7v5l3 2"/></svg><span>Spiel fortsetzen</span></button>
+      <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
+    </div>
   </section>${renderPlayerAvatarEditor()}`
 }
 
@@ -3134,6 +3169,7 @@ function bindOfflineSetup() {
       if (landscapeAddedPlayerId === player.id && hasRoomForLandscapeLobbyActions()) revealLandscapeLobbyActions()
     })
   })
+  app.querySelector<HTMLButtonElement>('[data-resume-game]')?.addEventListener('click', resumeLastOfflineGame)
   app.querySelector<HTMLButtonElement>('[data-start-game]')!.addEventListener('click', () => {
     startSetupGame(players, true)
   })

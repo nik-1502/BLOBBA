@@ -1,0 +1,94 @@
+/* Leave the add-player control directly below the roster. Both round
+   actions share the next row so restoring a game costs no extra height. */
+.player-selection-page .lobby-round-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  align-items: stretch;
+}
+.player-selection-page .lobby-round-actions > .game-button {
+  grid-column: auto;
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: clamp(.85rem, 3.5vw, 1.08rem);
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.player-selection-page .lobby-round-actions .setup-resume-game svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.player-selection-page .lobby-round-actions .setup-resume-game {
+  min-height: 54px;
+  font-weight: 750;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .lobby-round-actions > .game-button {
+  font-size: clamp(.85rem, 3.8vw, 1.08rem);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .lobby-round-actions > .setup-start-game {
+  margin: 0;
+  padding: 8px 24px 8px 10px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .lobby-round-actions > .setup-start-game::after {
+  right: 9px;
+  width: 9px;
+  height: 11px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-resume-game {
+  color: var(--lobby-accent);
+  border-color: color-mix(in srgb,var(--lobby-accent) 48%,transparent);
+  background: var(--aurora-control);
+  border-radius: 17px;
+  min-height: 56px;
+  box-shadow: 0 5px 13px #06172480,inset 0 1px #ccf8ff26;
+}
+html[data-theme-choice='green'] .player-selection-page .setup-resume-game {
+  color: #fff;
+  border-color: var(--green-border);
+  background: var(--green-button);
+  box-shadow: var(--green-shadow);
+}
+.player-selection-page .lobby-round-actions .setup-resume-game:disabled {
+  color: #95a0ab !important;
+  border-color: #83909b50 !important;
+  background: #7d858b24 !important;
+  opacity: .8;
+  box-shadow: none !important;
+  filter: none;
+  cursor: not-allowed;
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  .player-selection-page .lobby-round-actions > .game-button { font-size: .82rem; padding-inline: 5px; gap: 4px; }
+  .player-selection-page .lobby-round-actions .setup-resume-game svg { width: 16px; height: 16px; flex-basis: 16px; }
+}
+@media (orientation: landscape) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .offline-panel .lobby-round-actions {
+    margin-bottom: var(--wide-inset-bottom);
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .offline-panel .lobby-round-actions > .game-button {
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    font-size: clamp(.85rem, 3.8vh, 1.08rem);
+    padding-block: 5px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .offline-panel .lobby-round-actions > .game-button {
+    height: clamp(48px,8vh,86px);
+    min-height: clamp(48px,8vh,86px);
+    font-size: clamp(1.1rem,3vh,2rem);
+  }
+  html[data-tv=true] .player-selection-page .lobby-round-actions .setup-resume-game svg {
+    width: clamp(24px,3.8vh,40px);
+    height: clamp(24px,3.8vh,40px);
+    flex-basis: clamp(24px,3.8vh,40px);
+  }
+}
