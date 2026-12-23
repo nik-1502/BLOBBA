@@ -606,7 +606,34 @@ function applyAutomaticDrinks(card: KlatschenCard) {
 function playDrawSoundOnce() {
   if (state.drawIndex <= lastSoundedDrawIndex) return
   lastSoundedDrawIndex = state.drawIndex
-  playSound('blobben-card-draw')
+  const fullReveal = state.phase === 'card' && canControl() && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  // The spectator's card never flips; reduced-motion users hear the unmodified short slide.
+  if (!fullReveal) {
+    playSound('blobben-card-draw')
+    return
+  }
+  // Start the full cue against the browser's real animation clock, not the
+  // click time. A slow layout or busy device can postpone the first frame.
+  const inner = root?.querySelector<HTMLElement>('.klatschen-drawn-inner:not(.is-settled)')
+  const index = state.drawIndex
+  const mountedRoot = root
+  if (!inner) { playSound('blobben-card-draw'); return }
+  let played = false
+  const playTurn = () => {
+    if (played) return
+    played = true
+    if (root !== mountedRoot || state.drawIndex !== index || state.phase !== 'card') return
+    playSound('blobben-card-turn')
+  }
+  const animation = inner.getAnimations?.().find(candidate =>
+    (candidate as CSSAnimation).animationName === 'klatschen-draw')
+  if (animation) void animation.ready.then(playTurn, playTurn)
+  else {
+    // Older TV browsers: the animation event is supported even when
+    // getAnimations() is not. Keep a fallback so the cue cannot be lost.
+    inner.addEventListener('animationstart', playTurn, { once: true })
+    window.setTimeout(playTurn, 120)
+  }
 }
 
 function drawCard() {
@@ -641,8 +668,8 @@ function drawCard() {
     state.currentMindReadingQuestion = takeUnusedPrompt(greenMindReadingQuestions, state.usedMindReadingQuestionIds)
   }
   if (card) applyAutomaticDrinks(card)
-  playDrawSoundOnce()
   render()
+  playDrawSoundOnce()
   publish()
 }
 
@@ -1109,6 +1136,8 @@ export function restartKlatschenGame() {
   window.clearTimeout(revealTimer)
   window.clearTimeout(dealTimer)
   stopSound('blobben-card-deal')
+  stopSound('blobben-card-turn')
+  stopSound('blobben-card-draw')
   const players = state.players.map(({ id, name, avatar, avatarColor }) => ({ id, name, avatar, avatarColor }))
   partnerGroupIdentityByPlayer.clear()
   nextPartnerGroupIndex = 0
@@ -1202,5 +1231,5 @@ export function mountKlatschen(target: HTMLElement, players: KlatschenPlayerSetu
     if (gameOptions.deferInitialDealUntilTransition) document.addEventListener('blobba:page-transition-complete', handleTransitionComplete, { once: true })
     else playDealSequence()
   }
-  return () => { window.clearTimeout(revealTimer); window.clearTimeout(dealTimer); window.cancelAnimationFrame(layoutFrame ?? 0); document.removeEventListener('blobba:page-transition-complete', handleTransitionComplete); stopSound('blobben-card-deal'); dealAnimationActive = false; root?.removeEventListener('click', handleClick); window.removeEventListener('resize', updateMiddleLayout); root = null; options = {}; auroraPreloadedAvatars.clear(); auroraRevealUntil = 0 }
+  return () => { window.clearTimeout(revealTimer); window.clearTimeout(dealTimer); window.cancelAnimationFrame(layoutFrame ?? 0); document.removeEventListener('blobba:page-transition-complete', handleTransitionComplete); stopSound('blobben-card-deal'); stopSound('blobben-card-turn'); stopSound('blobben-card-draw'); dealAnimationActive = false; root?.removeEventListener('click', handleClick); window.removeEventListener('resize', updateMiddleLayout); root = null; options = {}; auroraPreloadedAvatars.clear(); auroraRevealUntil = 0 }
 }

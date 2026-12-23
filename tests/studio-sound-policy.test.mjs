@@ -28,7 +28,7 @@ test('sound direction maps distinct controls to semantic cue families', () => {
 test('repeat variation is subtle and precise game cues keep their timing', () => {
   assert.notDeepEqual(cueVariation('ui-click',0), cueVariation('ui-click',1))
   assert.notDeepEqual(cueVariation('player-change',0), cueVariation('player-change',1))
-  for (const name of ['blobben-card-deal','blobben-card-draw','correct','answer-correct','wrong','settings-open']) {
+  for (const name of ['blobben-card-deal','blobben-card-draw','blobben-card-turn','correct','answer-correct','wrong','settings-open']) {
     for(let i=0;i<5;i++) assert.deepEqual(cueVariation(name,i),{rate:1,gain:1})
   }
 })

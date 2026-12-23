@@ -5,11 +5,14 @@ for newly designed actions. Unique new UI cues are rendered with the same
 resonators, palette, spatial effects and mastering chain as the preferred
 release. The approved reference card draw (Karte 1) uses Kenney’s CC0 card-slide-8.ogg
 recording, with minimal trimming, rumble removal, gain matching and edge fades.
-The previous A draw source is retained for restoration (see scripts/audio-source). Weiter uses two softly ascending notes (approved variant A). The two Busfahrer answer
+The previous A draw source is retained for restoration (see scripts/audio-source). The full card-turn cue retains the original slide and adds a quiet air/paper
+sweep timed to the 900 ms rotation. Reduced-motion and private-back views
+use the unchanged approved slide. Weiter uses one low ascending Kenney
+interface gesture synchronized to the 180 ms card departure. The two Busfahrer answer
 effects combine physical card texture with their own result motif.
 
 Use `python scripts/generate-studio-sounds.py` to recreate the original 20,
-then `python scripts/generate-studio-extensions.py` to render the 19 new or reworked cues.
+then `python scripts/generate-studio-extensions.py` to render the 20 new or reworked cues.
 The approved card-circle deal remains byte-for-byte unchanged.
 
 The iPhone respects the Ring/Silent switch, with Ambient Web Audio only and

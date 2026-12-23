@@ -8,7 +8,7 @@ const soundFiles = import.meta.glob<string>('../assets/audio/studio/*.mp3', {
 
 export type SoundName =
   | 'ui-click' | 'ui-back' | 'ui-confirm' | 'ui-delete'
-  | 'game-start' | 'card-draw' | 'blobben-card-draw' | 'pyramid-card-reveal' | 'card-flip' | 'correct' | 'wrong'
+  | 'game-start' | 'card-draw' | 'blobben-card-draw' | 'blobben-card-turn' | 'pyramid-card-reveal' | 'card-flip' | 'correct' | 'wrong'
   | 'success' | 'player-change' | 'notification' | 'favorite-on'
   | 'favorite-off' | 'collect-card' | 'remove-card' | 'game-finish' | 'blobben-card-deal'
   | 'nav-open' | 'panel-open' | 'panel-close' | 'settings-open' | 'roster-open'

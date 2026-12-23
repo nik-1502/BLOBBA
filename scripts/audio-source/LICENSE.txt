@@ -7,3 +7,13 @@ card-slide-8.ogg — Casino Audio 1.1, Kenney
 Original archive: https://opengameart.org/sites/default/files/kenney_casino-audio.zip
 Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+maximize_008.ogg — Interface Sounds 1.0, Kenney
+Original archive: https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip
+Source: https://opengameart.org/content/interface-sounds
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+bapttx-card.mp3 — Card slide, BapttX
+Source: https://freesound.org/people/BapttX/sounds/843344/
+Original HQ preview: https://cdn.freesound.org/previews/843/843344_18375445-hq.mp3
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
