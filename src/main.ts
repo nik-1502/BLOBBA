@@ -4,6 +4,7 @@ import { appLanguage, setAppLanguage, startLocalization } from './localization.t
 import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
 import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState, type KlatschenPlayer } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
+import { chooseRandomAvatar, lobbyAvatarChoices } from './avatar-selection.ts'
 import { avatarColor, avatarDisplaySource, avatarOptions, avatarSource, avatarVisualMarkup, visibleAvatarId, visibleAvatarOptions } from './profiles.ts'
 import { getSoundSettings, playActionSound, playSound, setSoundEffectsEnabled, setSoundEffectsVolume } from './audio/audioManager.ts'
 import {
@@ -191,7 +192,7 @@ function usedCardReviewSettingMarkup(checked: boolean, attribute: 'data-blobben-
 
 function hybridSlotButton(player: OnlineSlot, attribute: 'data-hybrid-host-slot' | 'data-hybrid-offline-slot' | 'data-claim-online-slot', caption: string, disabled = false) {
   const avatar = player.avatar
-    ? `<img src="${escapeHtml(avatarDisplaySource(player.avatar))}" alt="">`
+    ? `<img src="${escapeHtml(avatarDisplaySource(player.avatar, setupMode === 'online'))}" alt="">`
     : '<span aria-hidden="true">●</span>'
   return `<button class="game-button hybrid-slot" type="button" ${attribute}="${escapeHtml(player.id)}" ${disabled ? 'disabled' : ''}>
     <span class="hybrid-slot-avatar" style="--slot-avatar-color:${escapeHtml(player.avatarColor)}">${avatar}</span>
@@ -217,6 +218,11 @@ async function moveCurrentBlobbenOnline(slotId: string) {
   if (onlineSwitching || onlineGroup.groupId || setupMode !== 'offline' || !onlineAvailable()) return
   if (!authStateLoaded) throw new Error('Gastzugang wird noch vorbereitet. Bitte versuche es gleich erneut.')
   const state = getKlatschenState()
+  state.players.forEach((player) => {
+    const original = avatarOptions.find((option) => option.src === player.avatar)
+    const shown = original && visibleAvatarId(original.id)
+    if (shown) player.avatar = avatarSource(shown)
+  })
   const slot = state.players.find((player) => player.id === slotId)
   if (!slot || state.phase === 'finished' || state.deck.includes('hidden')) throw new Error('Dieser Spielstand kann nicht online übernommen werden.')
   onlineSwitching = true
@@ -395,7 +401,7 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
       editingAvatarId = null; draw(); return
     }
     if (button.hasAttribute('data-menu-add')) {
-      const setup = createLocalPlayer(draftPlayers.length + 1)
+      const setup = createLocalPlayer(draftPlayers.length + 1, draftPlayers.map((player) => avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null))
       draftPlayers.push({ id: setup.profileId, name: setup.name, avatar: setup.avatar, avatarColor: setup.avatarColor, drinks: 0, heldCards: [], partnerIds: [], detectiveTask: null })
       draw(); backdrop.querySelectorAll<HTMLInputElement>('.blobben-player-editor [data-player-entry]').item(draftPlayers.length - 1)?.focus(); return
     }
@@ -540,7 +546,7 @@ let onlineJoining = false
 let onlineSwitching = false
 let pendingSlotInvitation: { code: string; details: OnlineInvitation } | null = null
 let offlineTransferInProgress = false
-let onlineIdentityDraft: { name: string; avatarId: string } | null = null
+let onlineIdentityDraft: { name: string; avatarId: string | null } | null = null
 let onlineStarting = false
 let onlineRefreshing = false
 let onlineWriteQueue = Promise.resolve()
@@ -1333,13 +1339,12 @@ function setupPlayerFromProfile(profile: StoredProfile): SetupPlayer {
   }
 }
 
-function createLocalPlayer(index: number): SetupPlayer {
-  const usedAvatarIds = new Set(players.map((player) => visibleAvatarId(player.avatarId)).filter((avatarId): avatarId is string => Boolean(avatarId)))
-  const collection = visibleAvatarOptions()
-  const availableAvatars = collection.filter((avatar) => !usedAvatarIds.has(avatar.id))
-  const avatarId = availableAvatars.length
-    ? availableAvatars[Math.floor(Math.random() * availableAvatars.length)]!.id
-    : collection[Math.floor(Math.random() * collection.length)]?.id ?? DEFAULT_AVATAR_ID
+function randomOfflineAvatar(usedIds: readonly (string | null)[] = []) {
+  return chooseRandomAvatar(visibleAvatarOptions(), usedIds.map((id) => visibleAvatarId(id)))?.id ?? DEFAULT_AVATAR_ID
+}
+
+function createLocalPlayer(index: number, usedIds: readonly (string | null)[] = players.map((player) => player.avatarId)): SetupPlayer {
+  const avatarId = randomOfflineAvatar(usedIds)
   return {
     id: createId(),
     profileId: `local-${createId()}`,
@@ -1358,7 +1363,17 @@ function suggestedPlayers() {
   const profiles = profileStore.lastUsedProfileIds
     .map((id) => profileStore.profiles.find((profile) => profile.id === id))
     .filter((profile): profile is StoredProfile => Boolean(profile))
-  return (profiles.length ? profiles : [activeProfile()]).map(setupPlayerFromProfile)
+  const roster: SetupPlayer[] = []
+  for (const profile of (profiles.length ? profiles : [activeProfile()])) {
+    const player = setupPlayerFromProfile(profile)
+    if (!profile.name.trim()) {
+      player.avatarId = randomOfflineAvatar(roster.map((member) => member.avatarId))
+      player.avatar = avatarSource(player.avatarId)
+      player.avatarColor = avatarColor(player.avatarId)
+    }
+    roster.push(player)
+  }
+  return roster
 }
 
 function syncSetupPlayers(profile: StoredProfile) {
@@ -1378,7 +1393,55 @@ function hasPermanentAccount() {
 
 function currentOnlineProfile() {
   const profile = activeProfile()
-  return onlineIdentityDraft ?? { name: profile.name, avatarId: profile.avatarId ?? DEFAULT_AVATAR_ID }
+  return onlineIdentityDraft ?? { name: profile.name, avatarId: null }
+}
+
+function reservedOnlineAvatarIds() {
+  const details = pendingSlotInvitation?.details
+  return new Set(details?.status === 'lobby' ? details.taken_avatar_ids ?? [] : [])
+}
+
+function onlineAvatarPickerOptions() {
+  const primary = visibleAvatarOptions()
+  const reserved = reservedOnlineAvatarIds()
+  // Keep the familiar collection first. Offer extra distinct images when that
+  // collection is fully occupied so large groups don't have to change themes.
+  return lobbyAvatarChoices(primary, avatarOptions, reserved)
+}
+
+let avatarAvailabilityTimer: number | undefined
+
+function scheduleAvatarAvailabilityRefresh(delay = 2000) {
+  window.clearTimeout(avatarAvailabilityTimer)
+  const code = pendingSlotInvitation?.details.status === 'lobby' ? pendingSlotInvitation.code : null
+  if (activeOnlineModal !== 'guest-avatar' || !code || !app.querySelector('.player-avatar-dialog')) return
+  avatarAvailabilityTimer = window.setTimeout(async () => {
+    if (activeOnlineModal !== 'guest-avatar' || pendingSlotInvitation?.code !== code || !app.querySelector('.player-avatar-dialog')) return
+    try {
+      const details = await fetchOnlineInvitation(code)
+      if (activeOnlineModal !== 'guest-avatar' || pendingSlotInvitation?.code !== code || !app.querySelector('.player-avatar-dialog')) return
+      const changed = JSON.stringify(pendingSlotInvitation.details.taken_avatar_ids ?? []) !== JSON.stringify(details.taken_avatar_ids ?? [])
+      pendingSlotInvitation = { code, details }
+      const chosen = currentOnlineProfile().avatarId
+      if (chosen && reservedOnlineAvatarIds().has(chosen)) {
+        onlineIdentityDraft = { ...currentOnlineProfile(), avatarId: null }
+        onlineNotice = 'Dieses Profilbild ist inzwischen vergeben. Wähle ein anderes.'
+        renderModeMenu()
+        return
+      }
+      if (changed) {
+        renderModeMenu()
+        return
+      }
+    } catch (error) { console.warn('[Online] Profilbilder konnten nicht aktualisiert werden.', error) }
+    scheduleAvatarAvailabilityRefresh()
+  }, delay)
+}
+
+function openOnlineAvatarPicker() {
+  activeOnlineModal = 'guest-avatar'
+  renderModeMenu()
+  scheduleAvatarAvailabilityRefresh(0)
 }
 
 function persistOnlineIdentity(identity: { name: string; avatarId: string }) {
@@ -1578,6 +1641,7 @@ function clearCurrentOnlineGroup() {
   onlineGroup = { joined: false, isHost: false, isHybrid: false, inviteCode: '', groupId: null, gameKey: activeGame, status: 'lobby', players: [], members: [], gameState: null }
   pendingInviteCode = null
   pendingSlotInvitation = null
+  onlineIdentityDraft = null
   rememberOnlineRoom(null)
 }
 
@@ -1692,7 +1756,7 @@ function escapeHtml(value: string) {
 }
 
 function playerAvatarMarkup(player: Pick<SetupPlayer, 'avatarId' | 'name' | 'avatarColor'>, className = 'player-avatar') {
-  return `<span class="${className} ${player.avatarId ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatarVisualMarkup(player.avatarId, `Profilbild von ${escapeHtml(player.name)}`)}</span>`
+  return `<span class="${className} ${player.avatarId ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatarVisualMarkup(player.avatarId, `Profilbild von ${escapeHtml(player.name)}`, setupMode === 'online' && className !== 'profile-card-avatar')}</span>`
 }
 
 function gameTitle() {
@@ -2622,11 +2686,11 @@ function renderOnlineSetupContent() {
   return `<section class="online-panel" aria-label="Online-Gruppe">
     ${renderLobbyHeading(invitation ? 'Du wurdest eingeladen' : 'Online-Gruppe', groupMatches ? onlineGroup.players.length : null)}
     ${!isReady ? '<p class="setup-copy">Der Online-Dienst ist noch nicht verfügbar. Offline kannst du weiterhin spielen.</p>' : ''}
-    ${isReady && !groupMatches ? `<p class="setup-copy">${askIdentity ? (hasPermanentAccount() ? 'Wähle deinen Spielernamen und dein Profilbild.' : 'Spiele direkt als Gast – ohne Konto, E-Mail oder Passwort.') : 'Öffne die Einladung. Wenn die Partie bereits läuft, wählst du gleich deinen vorhandenen Spieler aus.'}</p>
+    ${isReady && !groupMatches ? `<p class="setup-copy">${askIdentity ? (hasPermanentAccount() ? 'Wähle deinen Spielernamen und dein Profilbild.' : 'Spiele direkt als Gast. Wähle deinen Namen und ein freies Profilbild.') : 'Öffne die Einladung. Wenn die Partie bereits läuft, wählst du gleich deinen vorhandenen Spieler aus.'}</p>
       ${askIdentity ? `<div class="player-table online-identity-table">
         <div class="player-row" data-player-row="online-identity">
-          <button type="button" class="player-avatar-trigger" data-online-avatar-edit aria-label="Profilbild auswählen" title="Profilbild auswählen" ${disabled}>${playerAvatarMarkup({ avatarId: identity.avatarId, name: identity.name || 'Gast', avatarColor: avatarColor(identity.avatarId) })}</button>
-          <div class="online-identity-name"><label for="online-player-name" class="online-name-label">Dein Spielername</label>
+          <button type="button" class="player-avatar-trigger" data-online-avatar-edit aria-label="Profilbild auswählen" title="Profilbild auswählen" ${disabled}>${playerAvatarMarkup({ avatarId: identity.avatarId, name: identity.name || 'Gast', avatarColor: avatarColor(identity.avatarId) })}${identity.avatarId ? '' : '<span class="online-avatar-plus" aria-hidden="true">+</span>'}</button>
+          <div class="online-identity-name"><button type="button" class="online-avatar-prompt" data-online-avatar-edit ${disabled}>${identity.avatarId ? 'Profilbild ändern' : 'Profilbild auswählen *'}</button><label for="online-player-name" class="online-name-label">Dein Spielername</label>
           <input class="player-entry-input is-active-player-input" id="online-player-name" name="online-player-name" type="text" value="${escapeHtml(identity.name)}" maxlength="24" autocomplete="nickname" placeholder="Name eingeben" required ${disabled}></div>
         </div>
       </div>` : ''}
@@ -2636,7 +2700,6 @@ function renderOnlineSetupContent() {
           <button class="game-button" type="button" data-online-join ${disabled}>Gruppe beitreten</button>`}
       </div>
       ${invitation ? '<button class="game-button online-secondary-action" type="button" data-online-dismiss-invite>Andere Gruppe</button>' : ''}
-      ${!hasPermanentAccount() ? `<button class="game-button online-secondary-action" type="button" data-open-profile-login ${disabled}>Mit Konto anmelden (optional)</button>` : ''}
     ` : ''}
     ${groupMatches ? `<div class="online-group-tools"><button class="game-button setup-invite-button" type="button" data-online-invite>Einladen</button><button class="game-button" type="button" data-online-leave>Gruppe verlassen</button></div>
       <div class="online-invite-link"><input class="setup-text-input" value="${escapeHtml(link)}" readonly aria-label="Einladungslink"><button class="game-button" type="button" data-copy-invite>Kopieren</button><a class="game-button online-share-button" href="https://wa.me/?text=${encodeURIComponent(link)}" target="_blank" rel="noreferrer">WhatsApp</a></div>
@@ -2703,14 +2766,20 @@ function renderOnlineModal() {
     </div>`
   }
   if (activeOnlineModal === 'guest-avatar') {
-    const selectedId = visibleAvatarId(currentOnlineProfile().avatarId)
+    const selectedId = currentOnlineProfile().avatarId
+    const reserved = reservedOnlineAvatarIds()
+    const choices = onlineAvatarPickerOptions()
     return `<div class="setup-modal-backdrop player-avatar-modal" role="dialog" aria-modal="true" aria-labelledby="online-avatar-title">
       <div class="setup-modal player-avatar-dialog">
-        <h2 id="online-avatar-title">Dein Profilbild</h2>
-        <div class="avatar-choice-grid">${visibleAvatarOptions().map((avatar) => {
-          const selected = avatar.id === selectedId
-          return `<button type="button" class="avatar-choice${selected ? ' is-selected' : ''}" data-online-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${selected}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span>${appTheme === 'aurora' ? `<span class="aurora-skin-label">${avatar.label}</span>` : ''}</button>`
+        <h2 id="online-avatar-title">Wähle dein Profilbild</h2>
+        <p class="setup-copy">Jedes Bild kann nur einmal pro Online-Gruppe verwendet werden.</p>
+        <div class="avatar-choice-grid">${choices.map((avatar) => {
+          const unavailable = reserved.has(avatar.id)
+          const selected = avatar.id === selectedId && !unavailable
+          return `<button type="button" class="avatar-choice${selected ? ' is-selected' : ''}${unavailable ? ' is-unavailable' : ''}" data-online-avatar-id="${avatar.id}" aria-label="${escapeHtml(avatar.label)}${unavailable ? ' – bereits vergeben' : ''}" aria-pressed="${selected}" ${unavailable ? 'disabled' : ''}><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id, '', true)}</span>${appTheme === 'aurora' || unavailable ? `<span class="aurora-skin-label">${unavailable ? 'Vergeben' : escapeHtml(avatar.label)}</span>` : ''}</button>`
         }).join('')}</div>
+        ${choices.every((avatar) => reserved.has(avatar.id)) ? '<p class="setup-copy">Alle Profilbilder sind bereits vergeben.</p>' : ''}
+        ${onlineNotice ? `<p class="setup-copy" role="status">${escapeHtml(onlineNotice)}</p>` : ''}
         <button type="button" class="game-button" data-modal-close>Schließen</button>
       </div>
     </div>`
@@ -2745,6 +2814,8 @@ function bindSetupModeSwitch() {
     if (setupMode === 'offline') {
       void leaveCurrentOnlineGroup()
       pendingInviteCode = null
+      pendingSlotInvitation = null
+      onlineIdentityDraft = null
       rememberOnlineRoom(null)
       if (window.location.hash.includes('?invite=')) history.replaceState(null, '', `#${activeGame}-menu`)
     }
@@ -3453,6 +3524,13 @@ function validateOnlineIdentity() {
   }
   input.setCustomValidity('')
   onlineIdentityDraft = { ...currentOnlineProfile(), name: input.value.trim() }
+  const id = onlineIdentityDraft.avatarId
+  if (!id || reservedOnlineAvatarIds().has(id)) {
+    onlineIdentityDraft = { ...onlineIdentityDraft, avatarId: null }
+    onlineNotice = 'Bitte wähle ein freies Profilbild aus.'
+    openOnlineAvatarPicker()
+    return false
+  }
   return true
 }
 
@@ -3462,16 +3540,7 @@ function bindOnlineSetup() {
     input.setCustomValidity('')
     onlineIdentityDraft = { ...currentOnlineProfile(), name: input.value }
   })
-  app.querySelector<HTMLButtonElement>('[data-online-avatar-edit]')?.addEventListener('click', () => {
-    activeOnlineModal = 'guest-avatar'
-    renderModeMenu()
-  })
-  app.querySelector<HTMLButtonElement>('[data-open-profile-login]')?.addEventListener('click', () => {
-    authModal = 'login'
-    const invite = pendingInviteCode ? `?invite=${encodeURIComponent(pendingInviteCode)}` : ''
-    saveOnlineAuthReturn(`#${activeGame}-online${invite}`)
-    window.location.hash = 'profile'
-  })
+  app.querySelectorAll<HTMLButtonElement>('[data-online-avatar-edit]').forEach((button) => button.addEventListener('click', openOnlineAvatarPicker))
   app.querySelector<HTMLButtonElement>('[data-online-create]')?.addEventListener('click', () => {
     if (!validateOnlineIdentity()) return
     activeOnlineModal = 'create'
@@ -3491,6 +3560,7 @@ function bindOnlineSetup() {
     if (onlineJoining) return
     pendingInviteCode = null
     pendingSlotInvitation = null
+    onlineIdentityDraft = null
     history.replaceState(null, '', `#${activeGame}-online`)
     renderModeMenu()
   })
@@ -3542,6 +3612,7 @@ function bindOnlineSetup() {
 }
 
 function bindOnlineModal() {
+  scheduleAvatarAvailabilityRefresh()
   app.querySelectorAll<HTMLButtonElement>('[data-claim-online-slot]').forEach((button) => button.addEventListener('click', () => {
     const pending = pendingSlotInvitation
     if (pending && button.dataset.claimOnlineSlot) void submitOnlineGroupAction('join', pending.code, button.dataset.claimOnlineSlot)
@@ -3550,7 +3621,8 @@ function bindOnlineModal() {
     if (pendingSlotInvitation) void submitOnlineGroupAction('join', pendingSlotInvitation.code)
   })
   app.querySelectorAll<HTMLButtonElement>('[data-online-avatar-id]').forEach((button) => button.addEventListener('click', () => {
-    if (!button.dataset.onlineAvatarId) return
+    if (!button.dataset.onlineAvatarId || reservedOnlineAvatarIds().has(button.dataset.onlineAvatarId)) return
+    onlineNotice = ''
     onlineIdentityDraft = { ...currentOnlineProfile(), avatarId: button.dataset.onlineAvatarId }
     playSound('ui-confirm')
     activeOnlineModal = null
@@ -3584,7 +3656,7 @@ async function submitOnlineGroupAction(mode: 'create' | 'join', inviteCode = '',
   if (!authStateLoaded || onlineJoining || !onlineAvailable()) return
   const game = activeGame
   const identity = { ...currentOnlineProfile(), name: currentOnlineProfile().name.trim() }
-  if (mode === 'create' && !identity.name) return
+  if (mode === 'create' && (!identity.name || !identity.avatarId)) return
   const code = inviteCode.trim().toUpperCase()
   if (mode === 'join' && !code) return
   onlineJoining = true
@@ -3647,27 +3719,43 @@ async function submitOnlineGroupAction(mode: 'create' | 'join', inviteCode = '',
           }
         }
       } else if (details.status === 'lobby') {
-        const directInvite = pendingInviteCode === code
         const hasSeenIdentity = pendingSlotInvitation?.code === code && pendingSlotInvitation.details.status === 'lobby'
-        if (!identity.name || (directInvite && !hasSeenIdentity)) {
-          pendingSlotInvitation = { code, details }
-          pendingInviteCode = code
-          history.replaceState(null, '', `#${game}-online?invite=${encodeURIComponent(code)}`)
-          onlineNotice = 'Bitte gib deinen Spielernamen ein und nimm die Einladung dann an.'
+        pendingSlotInvitation = { code, details }
+        pendingInviteCode = code
+        history.replaceState(null, '', `#${game}-online?invite=${encodeURIComponent(code)}`)
+        if (!hasSeenIdentity || !identity.avatarId || reservedOnlineAvatarIds().has(identity.avatarId)) {
+          onlineIdentityDraft = { name: identity.name, avatarId: null }
+          onlineNotice = hasSeenIdentity && identity.avatarId ? 'Dieses Profilbild ist inzwischen vergeben. Wähle ein anderes.' : 'Wähle ein freies Profilbild und deinen Spielernamen.'
+          activeOnlineModal = 'guest-avatar'
           return
         }
-        persistOnlineIdentity(identity)
+        if (!identity.name) {
+          onlineNotice = 'Bitte gib deinen Spielernamen ein.'
+          return
+        }
+        try {
+          group = await joinOnlineGroup(code, user, identity.name, identity.avatarId)
+        } catch (error) {
+          const fresh = await fetchOnlineInvitation(code)
+          if (fresh.own_slot_id && fresh.group_id) group = (await fetchGroupSnapshot(fresh.group_id)).group
+          else if (fresh.status === 'lobby' && (fresh.taken_avatar_ids ?? []).includes(identity.avatarId)) {
+            pendingSlotInvitation = { code, details: fresh }
+            onlineIdentityDraft = { name: identity.name, avatarId: null }
+            onlineNotice = 'Dieses Profilbild wurde gerade vergeben. Wähle ein anderes.'
+            activeOnlineModal = 'guest-avatar'
+            return
+          } else throw error
+        }
+        persistOnlineIdentity({ name: identity.name, avatarId: identity.avatarId })
         await trySyncRemoteProfile()
-        if (!stillOnLobby()) return
-        group = await joinOnlineGroup(code, user, identity.name, identity.avatarId)
       } else {
         throw new Error('Die Partie läuft bereits und hat keine freien Spieler.')
       }
     } else {
-      persistOnlineIdentity(identity)
-      await trySyncRemoteProfile()
-      if (!stillOnLobby()) return
+      if (!identity.avatarId) throw new Error('Bitte wähle ein Profilbild aus.')
       group = await createOnlineGroup(user, identity.name, identity.avatarId, game === 'klatschen' ? 'klatschen' : 'blobfahrer')
+      persistOnlineIdentity({ name: identity.name, avatarId: identity.avatarId })
+      await trySyncRemoteProfile()
     }
     if (!stillOnLobby()) {
       // Do not remove an existing member just because they closed a reconnect
@@ -3682,6 +3770,7 @@ async function submitOnlineGroupAction(mode: 'create' | 'join', inviteCode = '',
     }
     pendingInviteCode = null
     pendingSlotInvitation = null
+    onlineIdentityDraft = null
     activeOnlineModal = null
     const joinedGame = snapshot.group.game_key === 'klatschen' ? 'klatschen' : 'busfahrer'
     history.replaceState(null, '', `#${joinedGame}-online?invite=${encodeURIComponent(snapshot.group.invite_code)}`)

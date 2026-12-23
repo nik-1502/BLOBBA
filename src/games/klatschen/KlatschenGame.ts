@@ -175,7 +175,7 @@ function canControl() {
 }
 
 function avatarMarkup(player: KlatschenPlayer, className = 'klatschen-avatar') {
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(options.canControlPlayer || options.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
   return `<span class="${className} ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
 }
 
@@ -471,7 +471,11 @@ function drawnCardMarkup(card: KlatschenCard) {
   const detectiveDescription = card.id === 'green-detective' && player.detectiveTask
     ? `${card.description} Du hast ${player.detectiveTask.rounds} ${player.detectiveTask.rounds === 1 ? 'Runde' : 'Runden'} Zeit.`
     : card.description
-  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}${newCardClass}"${isAuroraTheme() ? ` data-aurora-draw-index="${state.drawIndex}"` : ''} style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
+  const copy = `${prompt}<p>${escapeHtml(detectiveDescription)}</p>${card.suggestedRule ? `<small>Vorschlag: ${escapeHtml(card.suggestedRule)}</small>` : ''}${detectiveButton}`
+  // Aurora reserves a distinct text region; other designs retain exactly
+  // their existing card structure and styling.
+  const cardCopy = isAuroraTheme() ? `<div class="aurora-card-copy">${copy}</div>` : copy
+  return `<article class="klatschen-drawn-card${effectClass}${ruleClass}${specialCardClass}${newCardClass}"${isAuroraTheme() ? ` data-aurora-draw-index="${state.drawIndex}"` : ''} style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back" aria-hidden="true">${backSymbol}</div><div class="klatschen-drawn-front"><h2>${escapeHtml(card.title)}</h2><span class="klatschen-card-symbol" aria-hidden="true">${drawnCardSymbolMarkup(card)}</span>${cardCopy}<div class="klatschen-drawn-player" ${playerNameColor(player)}>${avatarMarkup(player)}<strong>${escapeHtml(player.name)}</strong></div></div></div></article>`
 }
 
 function detectiveTaskDialogMarkup() {
@@ -938,6 +942,22 @@ function positionNextButton() {
 function fitLandscapeCardText() {
   const front = root?.querySelector<HTMLElement>('.klatschen-drawn-front')
   if (!front) return
+  const copy = front.querySelector<HTMLElement>('.aurora-card-copy')
+  if (copy) {
+    // Scale only when the text zone genuinely overflows. Keep the header,
+    // artwork and player footer in the same position on every Aurora card.
+    const texts = Array.from(copy.querySelectorAll<HTMLElement>('p,small'))
+    texts.forEach((element) => element.style.removeProperty('font-size'))
+    const sizes = texts.map((element) => Number.parseFloat(getComputedStyle(element).fontSize))
+    for (let scale = .98; copy.scrollHeight > copy.clientHeight + 1 && scale >= .74; scale -= .03) {
+      texts.forEach((element, index) => {
+        element.style.fontSize = `${Math.min(sizes[index], Math.max(12, sizes[index] * scale))}px`
+      })
+    }
+    // Extremely compact landscape layouts and enlarged text can still
+    // scroll within the copy region rather than clipping the instructions.
+    return
+  }
   const text = front.querySelector<HTMLElement>('p')
   const suggestion = front.querySelector<HTMLElement>('small')
   if (!text) return
@@ -1034,7 +1054,7 @@ function render() {
     // Warm the next player's actual skin before it needs to be revealed.
     for (const player of state.players) {
       if (!player.avatar) continue
-      const src = avatarDisplaySource(player.avatar)
+      const src = avatarDisplaySource(player.avatar, Boolean(options.canControlPlayer || options.localPlayerId))
       if (!auroraPreloadedAvatars.has(src)) {
         const image = new Image()
         image.src = src

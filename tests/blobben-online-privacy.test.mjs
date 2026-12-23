@@ -12,10 +12,57 @@ const sql=await fs.readFile(new URL('../supabase-schema.sql',import.meta.url),'u
 await db.exec(sql); await db.exec(sql)
 async function user(id){await db.exec(`reset role; set request.jwt.claim.sub='${id??''}'; set role ${id?'authenticated':'anon'}`)}
 const query=async(q,p=[]) => (await db.query(q,p)).rows
+// Avatar IDs are explicit fresh-room claims; duplicate rejection is scoped
+// per lobby. Existing members reconnect without changing their stored slot.
+const createLobby=async (name,avatar,game='klatschen')=>(await query('select * from public.blobba_create_group($1,$2,$3)',[game,name,avatar]))[0]
+const joinLobby=async (room,name,avatar)=>query('select * from public.blobba_join_group($1,$2,$3)',[room.invite_code,name,avatar])
+const invitation=async(room)=>(await query('select public.blobba_available_slots($1) as info',[room.invite_code]))[0].info
+const members=async(room)=>query('select user_id,name,avatar_id,slot_id from public.game_members where group_id=$1 order by user_id',[room.id])
 await user(A)
-const [room]=await query('select * from public.blobba_create_group($1,$2,$3)',['klatschen','Alice',null])
+for (const invalid of [null,'','INVALID','octi-cowboy ']) await assert.rejects(createLobby('Host',invalid),/gültiges Profilbild/)
+const avatarRoom=await createLobby('Host','octi-cowboy')
+assert.deepEqual((await invitation(avatarRoom)).taken_avatar_ids,[])
 await user(B)
-await query('select * from public.blobba_join_group($1,$2,$3)',[room.invite_code,'Bob',null])
+assert.deepEqual((await invitation(avatarRoom)).taken_avatar_ids,['octi-cowboy'])
+await assert.rejects(joinLobby(avatarRoom,'First','octi-cowboy'),/bereits vergeben/)
+await assert.rejects(joinLobby(avatarRoom,'First',null),/gültiges Profilbild/)
+await joinLobby(avatarRoom,'First','bier')
+await user(C)
+// The second competing request cannot claim an avatar after the first commit;
+// the real RPC serializes contenders using SELECT ... FOR UPDATE on the room.
+await assert.rejects(joinLobby(avatarRoom,'Second','bier'),/bereits vergeben/)
+assert.deepEqual((await invitation(avatarRoom)).taken_avatar_ids,['bier','octi-cowboy'])
+assert.equal((await invitation(avatarRoom)).own_slot_id,null)
+await user(B)
+assert.deepEqual((await invitation(avatarRoom)).taken_avatar_ids,['octi-cowboy'])
+await joinLobby(avatarRoom,'Do not overwrite','octi-cowboy')
+assert.deepEqual((await members(avatarRoom)).find(m=>m.user_id===B),{user_id:B,name:'First',avatar_id:'bier',slot_id:B})
+const separate=await createLobby('Different lobby','bier','blobfahrer')
+assert.equal(separate.game_key,'blobfahrer')
+await query('select public.blobba_leave_group($1)',[avatarRoom.id])
+await user(C)
+assert.deepEqual((await invitation(avatarRoom)).taken_avatar_ids,['octi-cowboy'])
+await joinLobby(avatarRoom,'Second','bier')
+assert.equal((await members(avatarRoom)).find(m=>m.user_id===C).avatar_id,'bier')
+// Model pre-migration legacy records (duplicate and missing IDs); reinstall
+// must leave them intact, while new contenders still cannot take an occupied ID.
+await db.exec('reset role')
+await db.query('update public.game_members set avatar_id=$1 where group_id=$2 and user_id=$3',['octi-cowboy',avatarRoom.id,C])
+await db.query('insert into public.game_members(group_id,user_id,name,avatar_id,is_host) values($1,$2,$3,null,false)',[avatarRoom.id,B,'Legacy null'])
+await db.exec(sql)
+await user(B)
+await joinLobby(avatarRoom,'Replacement','octi-pirate')
+assert.equal((await members(avatarRoom)).find(m=>m.user_id===B).avatar_id,null)
+await user(C)
+assert.equal((await members(avatarRoom)).filter(m=>m.avatar_id==='octi-cowboy').length,2)
+await user(null)
+await assert.rejects(invitation(avatarRoom))
+console.log('PASS explicit validated avatar IDs, first winner duplicate rejection, reconnect identity preservation, room isolation, leave release, legacy null/duplicate compatibility and anonymous denial')
+
+await user(A)
+const [room]=await query('select * from public.blobba_create_group($1,$2,$3)',['klatschen','Alice','octi-cowboy'])
+await user(B)
+await query('select * from public.blobba_join_group($1,$2,$3)',[room.invite_code,'Bob','octi-pirate'])
 const snapshot=async()=> (await query('select * from public.blobba_get_group($1)',[room.id]))[0].game_state
 const publicState=async()=> (await query('select game_state from public.game_groups where id=$1',[room.id]))[0].game_state
 const write=async (state,status='playing') => query('select public.blobba_update_blobben($1,$2,$3)',[room.id,state===null?null:JSON.stringify(state),status])
@@ -69,7 +116,7 @@ const hSlots=async()=>(await query('select public.blobba_available_slots($1) as 
 assert.equal((await hSnapshot()).game_state.currentDetectiveTask,'private existing card')
 await user(B)
 const choices=await hSlots()
-assert.equal(choices.group_id,hybrid.id); assert.deepEqual(choices.slots.map(p=>p.id),['slot-c'])
+assert.equal(choices.group_id,hybrid.id); assert.deepEqual(choices.slots.map(p=>p.id),['slot-c']); assert.deepEqual(choices.taken_avatar_ids,[])
 assert.ok(!JSON.stringify(choices).includes('private existing card'))
 await assert.rejects(query('select * from public.blobba_claim_slot($1,$2)',[hybrid.invite_code,'slot-b']))
 await query('select * from public.blobba_claim_slot($1,$2)',[hybrid.invite_code,'slot-c'])

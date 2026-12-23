@@ -112,6 +112,22 @@ create policy "members self or host delete" on public.game_members
 
 -- Creating a lobby and joining it are atomic and trust only auth.uid(), not a
 -- host flag or user id supplied by a browser.
+-- Both design collections are valid stable avatar IDs. Validate before
+-- inserting a new member; never change legacy members or hybrid roster slots.
+create or replace function blobba_private.valid_avatar_id(p_avatar_id text)
+returns boolean language sql immutable set search_path=''
+as $$
+  select coalesce(p_avatar_id = any(array[
+    'octi-classic', 'octi-cowboy', 'octi-pirate', 'octi-monkey', 'octi-astronaut',
+    'octi-knight', 'octi-wizard', 'octi-surfer', 'octi-chef', 'octi-ninja',
+    'octi-robot', 'octi-detective', 'octi-dj', 'octi-viking', 'octi-king',
+    'octi-gamer', 'octi-skeleton', 'octi-explorer', 'octi-disco', 'octi-dragon',
+    'bier', 'shot', 'becher', 'cocktail', 'whisky',
+    'wein', 'champagner', 'wuerfel', 'bierpong'
+  ]::text[]),false);
+$$;
+revoke all on function blobba_private.valid_avatar_id(text) from public,anon,authenticated;
+
 create or replace function public.blobba_create_group(p_game_key text, p_name text, p_avatar_id text)
 returns public.game_groups language plpgsql security definer set search_path = ''
 as $$
@@ -119,6 +135,7 @@ declare room public.game_groups;
 begin
   if auth.uid() is null then raise exception 'Anmeldung erforderlich'; end if;
   if p_game_key not in ('blobfahrer', 'klatschen') then raise exception 'Unbekanntes Spiel'; end if;
+  if not blobba_private.valid_avatar_id(p_avatar_id) then raise exception 'Bitte wähle ein gültiges Profilbild.'; end if;
   insert into public.game_groups(host_user_id, invite_code, game_key, status)
   values (auth.uid(), upper(left(replace(gen_random_uuid()::text, '-', ''),16)), p_game_key, 'lobby')
   returning * into room;
@@ -137,19 +154,23 @@ begin
   select * into room from public.game_groups
     where invite_code=upper(btrim(p_invite_code)) for update;
   if not found then raise exception 'Gruppe nicht gefunden'; end if;
-  -- Existing members may rejoin an active game after refreshing a link. New
-  -- players must join in the lobby; never inject someone into a running game.
-  if room.status <> 'lobby' and not blobba_private.is_game_member(room.id) then
+  -- Reconnects do not change the stored identity, even in old rooms with
+  -- null or duplicate avatars. All new joins serialize on the same group row.
+  if blobba_private.is_game_member(room.id) then return room; end if;
+  if room.status <> 'lobby' then
     raise exception 'Das Spiel hat bereits begonnen oder ist beendet';
   end if;
-  if not blobba_private.is_game_member(room.id) and
-      (select count(*) from public.game_members where group_id=room.id) >= 20 then
+  if (select count(*) from public.game_members where group_id=room.id) >= 20 then
     raise exception 'Die Gruppe ist voll';
   end if;
+  if not blobba_private.valid_avatar_id(p_avatar_id) then
+    raise exception 'Bitte wähle ein gültiges Profilbild.';
+  end if;
+  if exists(select 1 from public.game_members where group_id=room.id and avatar_id=p_avatar_id) then
+    raise exception 'Dieses Profilbild ist bereits vergeben. Wähle ein anderes.';
+  end if;
   insert into public.game_members(group_id,user_id,name,avatar_id,is_host)
-  values (room.id,auth.uid(),left(coalesce(nullif(btrim(p_name), ''),'Spieler'),24),left(p_avatar_id,80),room.host_user_id=auth.uid())
-  on conflict (group_id,user_id) do update set
-    name=excluded.name,avatar_id=excluded.avatar_id,is_host=excluded.is_host;
+  values (room.id,auth.uid(),left(coalesce(nullif(btrim(p_name), ''),'Spieler'),24),p_avatar_id,room.host_user_id=auth.uid());
   return room;
 end;
 $$;
@@ -430,7 +451,7 @@ grant execute on function public.blobba_create_hybrid(jsonb,text,text,text) to a
 create or replace function public.blobba_available_slots(p_invite_code text)
 returns jsonb language plpgsql stable security definer set search_path=''
 as $$
-declare room public.game_groups; s jsonb; own_slot text; slots jsonb:='[]';
+declare room public.game_groups; s jsonb; own_slot text; slots jsonb:='[]'; taken_avatars jsonb:='[]';
 begin
   if auth.uid() is null then raise exception 'Anmeldung erforderlich'; end if;
   select * into room from public.game_groups where invite_code=upper(btrim(p_invite_code));
@@ -443,7 +464,12 @@ begin
     where not exists(select 1 from public.game_members m where m.group_id=room.id and m.slot_id=p->>'id')
       and not (s->>'phase'='card' and ord-1=(s->>'currentPlayerIndex')::integer);
   end if;
-  return jsonb_build_object('group_id',room.id,'status',room.status,'game_key',room.game_key,'is_hybrid',room.is_hybrid,'own_slot_id',own_slot,'slots',slots);
+  if not room.is_hybrid and room.status='lobby' then
+    select coalesce(jsonb_agg(distinct m.avatar_id order by m.avatar_id),'[]'::jsonb)
+      into taken_avatars from public.game_members m
+      where m.group_id=room.id and m.user_id<>auth.uid() and m.avatar_id is not null;
+  end if;
+  return jsonb_build_object('group_id',room.id,'status',room.status,'game_key',room.game_key,'is_hybrid',room.is_hybrid,'own_slot_id',own_slot,'slots',slots,'taken_avatar_ids',taken_avatars);
 end;
 $$;
 revoke all on function public.blobba_available_slots(text) from public,anon;

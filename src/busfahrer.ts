@@ -239,7 +239,7 @@ function handMarkup() {
 
 function renderPlayerIntro() {
   const player = currentPlayer()
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
   const playerImage = `<span class="player-turn-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
   return `<div class="player-turn-wrap"><section class="player-turn-screen">${playerImage}<h2><strong class="turn-player-name player-name-color" ${playerNameColor(player)}>${escapeHtml(player.name)}</strong></h2>
     <p class="player-turn-prompt">Du bist dran</p>
@@ -247,7 +247,7 @@ function renderPlayerIntro() {
 }
 
 function playerTargetAvatarMarkup(player: GamePlayer) {
-  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar)}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
+  const avatar = player.avatar ? `<img src="${avatarDisplaySource(player.avatar, Boolean(onlineOptions.localPlayerId))}" alt="Profilbild von ${escapeHtml(player.name)}">` : defaultProfileIconMarkup()
   return `<span class="pyramid-target-avatar ${player.avatar ? '' : 'is-default'}" style="--avatar-ring:${player.avatarColor}">${avatar}</span>`
 }
 

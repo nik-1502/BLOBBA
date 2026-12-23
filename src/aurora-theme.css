@@ -1783,3 +1783,78 @@ html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer 
   html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content {overflow:visible;}
   html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer {position:sticky;bottom:0;}
 }
+
+/* A consistent vertical reading rhythm on every opened Aurora card.
+   Header, art, instructions and player are independent rows: even a one-line
+   instruction centers in the same text zone as a multi-line rule or prompt. */
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-card {
+  container-type:inline-size;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-card .klatschen-drawn-front {
+  --card-content-gap:clamp(3px,2.1cqw,8px);
+  --card-symbol-size:clamp(25px,30cqw,82px);
+  display:grid;
+  grid-template-rows:auto var(--card-symbol-size) minmax(0,1fr) auto;
+  justify-items:center;
+  align-items:center;
+  justify-content:stretch;
+  gap:var(--card-content-gap);
+  padding:clamp(5px,4.6cqw,18px);
+  overflow:hidden;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front > h2 {
+  display:grid;
+  place-items:center;
+  width:100%;
+  min-block-size:2.26em;
+  font-size:clamp(.65rem,8cqw,1.8rem);
+  line-height:1.13;
+  overflow-wrap:anywhere;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front > .klatschen-card-symbol {
+  width:var(--card-symbol-size);
+  height:var(--card-symbol-size);
+  margin:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:safe center;
+  align-self:stretch;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  gap:var(--card-content-gap);
+  overflow:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > :is(p,small) {
+  flex:0 0 auto;
+  margin:0;
+  overflow-wrap:anywhere;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > p {
+  font-size:clamp(.75rem,6.65cqw,1.1rem);
+  line-height:1.25;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > small {
+  font-size:clamp(.7rem,5.75cqw,.95rem);
+  line-height:1.2;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > .klatschen-card-prompt {
+  color:var(--aurora-card-accent);
+  font-weight:850;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .aurora-card-copy > .klatschen-detective-open {
+  margin:0;
+  min-height:clamp(28px,16cqw,36px);
+  padding:4px 7px;
+  font-size:clamp(.7rem,6cqw,.85rem);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-drawn-front > .klatschen-drawn-player {
+  margin:0;
+  padding-top:clamp(3px,3cqw,7px);
+  font-size:clamp(.65rem,5.6cqw,.975rem);
+}

@@ -28,6 +28,7 @@ export type OnlineInvitation = {
   slots: OnlineSlot[]
   own_slot_id: string | null
   is_hybrid: boolean
+  taken_avatar_ids: string[]
   group_id?: string
 }
 

@@ -113,15 +113,16 @@ export function defaultProfileIconMarkup() {
 }
 
 // Keep stored and transmitted URLs canonical; resolve the other art at render time.
-export function avatarDisplaySource(source: string) {
+export function avatarDisplaySource(source: string, preserveArtwork = false) {
+  if (preserveArtwork) return source
   const avatar = avatarOptions.find((option) => option.src === source)
   if (!avatar) return source
   return avatarOption(visibleAvatarId(avatar.id))?.src ?? source
 }
 
-export function avatarVisualMarkup(avatarId: string | null | undefined, alt = '') {
+export function avatarVisualMarkup(avatarId: string | null | undefined, alt = '', preserveArtwork = false) {
   const avatar = avatarOption(avatarId)
   return avatar
-    ? `<img src="${avatarDisplaySource(avatar.src)}" alt="${alt}">`
+    ? `<img src="${avatarDisplaySource(avatar.src, preserveArtwork)}" alt="${alt}">`
     : defaultProfileIconMarkup()
 }

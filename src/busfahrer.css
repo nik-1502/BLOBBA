@@ -1985,3 +1985,16 @@ html.is-standalone #app > .busfahrer-page.player-selection-page::after {
 .hybrid-slot-arrow { font-size: 1.4rem; opacity: .8; }
 .hybrid-invite-input { width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 10px; background: rgba(15,23,42,.35); color: inherit; font: inherit; }
 .hybrid-game-notice { position: fixed; z-index: 9999; inset-inline: max(16px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: 440px; margin-inline: auto; text-align: center; background: #102837; color: #fff; padding: 14px 18px; border: 1px solid #6f9da7; border-radius: 16px; box-shadow: 0 8px 30px #0007; font-weight: 650; }
+
+/* Only the online guest identity needs an explicit avatar choice. */
+.online-panel .player-avatar-trigger { position: relative; }
+.online-avatar-plus {
+  position: absolute; right: 3px; bottom: 3px; width: 20px; height: 20px;
+  display: grid; place-items: center; border-radius: 50%; background: var(--blobba-yellow, #c0a2ef);
+  color: #242237; font-size: 15px; font-weight: 900; box-shadow: 0 2px 6px #0005;
+}
+.online-panel .online-avatar-prompt {
+  border: 0; background: none; padding: 2px 0; color: inherit;
+  font: inherit; font-size: .8rem; font-weight: 750; text-align: left; text-decoration: underline;
+}
+.player-avatar-dialog .avatar-choice:disabled { pointer-events: none; }
