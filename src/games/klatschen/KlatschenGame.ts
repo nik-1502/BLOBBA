@@ -52,6 +52,8 @@ type KlatschenOptions = {
   cardCounts?: Record<string, number>
   deferInitialDealUntilTransition?: boolean
   localPlayerId?: string
+  /** Hybrid devices may also take turns for slots that have no phone yet. */
+  canControlPlayer?: (playerId: string) => boolean
   initialState?: KlatschenGameState | null
   onStateChange?: (state: KlatschenGameState) => void
   onLeave?: () => void
@@ -168,6 +170,7 @@ function currentPlayer() {
 }
 
 function canControl() {
+  if (options.canControlPlayer) return options.canControlPlayer(currentPlayer().id)
   return !options.localPlayerId || currentPlayer().id === options.localPlayerId
 }
 
@@ -422,7 +425,7 @@ function isReviewableCard(cardId: string) {
 }
 
 function usedCardsReviewMarkup() {
-  if (!state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn') return ''
+  if (!canControl() || !state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn') return ''
   const cards = currentPlayer().heldCards.map((id, index) => ({ card: klatschenCardMap.get(id), index }))
     .filter(({ card }) => card && isReviewableCard(card.id))
   if (!cards.length) return ''
@@ -436,7 +439,7 @@ function usedCardsReviewMarkup() {
 }
 
 function detectiveTaskReviewMarkup() {
-  if (!state.detectiveReviewPending || state.phase !== 'turn' || !currentPlayer().detectiveTask) return ''
+  if (!canControl() || !state.detectiveReviewPending || state.phase !== 'turn' || !currentPlayer().detectiveTask) return ''
   const disabled = canControl() ? '' : 'disabled'
   const task = currentPlayer().detectiveTask!.task
   const taskReveal = canControl() ? `<details class="klatschen-detective-secret"><summary class="game-button"><span class="klatschen-secret-open">Aufgabe öffnen</span><span class="klatschen-secret-close">Aufgabe schließen</span></summary><p class="klatschen-detective-review-task">${escapeHtml(task)}</p></details>` : ''
@@ -473,6 +476,8 @@ function drawnCardMarkup(card: KlatschenCard) {
 
 function detectiveTaskDialogMarkup() {
   if (!state.openedDetectiveTask || !state.currentDetectiveTask) return ''
+  // Online spectators must not see the active player's secret task in the UI.
+  if (!canControl()) return `<div class="klatschen-detective-backdrop"><article class="klatschen-held-dialog klatschen-detective-dialog" role="dialog" aria-modal="true" aria-labelledby="detective-task-title"><h2 id="detective-task-title">Geheime Aufgabe</h2><p>Der aktuelle Spieler liest gerade seine Aufgabe.</p></article></div>`
   return `<div class="klatschen-detective-backdrop"><article class="klatschen-held-dialog klatschen-detective-dialog" role="dialog" aria-modal="true" aria-labelledby="detective-task-title"><h2 id="detective-task-title">Deine geheime Aufgabe</h2><p>${escapeHtml(state.currentDetectiveTask)}</p><button class="game-button primary" data-klatschen-action="detective-done">Fertig</button></article></div>`
 }
 
@@ -496,11 +501,21 @@ function renderPartnerTargetScreen() {
   }).join('')}</div></section>`
 }
 
+function renderPrivateCardBack() {
+  const angle = circleSlotAngle(state.drawnSlot ?? 0)
+  const settled = state.drawIndex <= lastAnimatedDrawIndex
+  const backSymbol = usesIllustratedCards() ? '<span><i>B</i>B</span>' : ''
+  const playerBehindCard = (document.documentElement.dataset.themeChoice === 'green' || isAuroraTheme()) ? `<div class="klatschen-center-controls">${playerTurnMarkup()}</div>` : ''
+  const back = `<article class="klatschen-drawn-card is-private-back" data-aurora-draw-index="${state.drawIndex}" aria-label="Verdeckte Karte" style="--draw-angle:${angle}deg;--draw-counter-angle:${-angle}deg"><div class="klatschen-drawn-inner${settled ? ' is-settled' : ''}"><div class="klatschen-drawn-back">${backSymbol}</div></div></article>`
+  return `<section class="klatschen-card-screen">${circleMarkup()}${playerBehindCard}${back}${playersButtonMarkup()}${heldCardsMarkup()}${playersDialogMarkup()}<div class="klatschen-card-actions"></div><button class="game-button primary klatschen-next-button" data-klatschen-action="wait" disabled>Warten auf ${escapeHtml(currentPlayer().name)}</button></section>`
+}
+
 function renderCard() {
+  if (!canControl()) return renderPrivateCardBack()
   const card = state.currentCardId ? klatschenCardMap.get(state.currentCardId) : undefined
   if (!card) return renderTurn()
   if (card.id === 'clap-partner' && state.selectedTargetIndex === -1) return renderPartnerTargetScreen()
-  const revealDisabled = isAuroraTheme() && performance.now() < auroraRevealUntil ? ' disabled' : ''
+  const revealDisabled = isAuroraTheme() && (performance.now() < auroraRevealUntil || state.openedDetectiveTask) ? ' disabled' : ''
   const nextButton = needsTarget(card)
     ? `<button class="game-button primary klatschen-next-button klatschen-partner-select-button" data-klatschen-action="choose-partner"${revealDisabled}>Partner wählen</button>`
     : `<button class="game-button primary klatschen-next-button" data-klatschen-action="next"${revealDisabled}>Weiter</button>`
@@ -595,7 +610,7 @@ function playDrawSoundOnce() {
 }
 
 function drawCard() {
-  if (!canControl() || dealAnimationActive || state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn' || !state.remainingSlots.length) return
+  if (!canControl() || state.deck[state.drawIndex] === 'hidden' || dealAnimationActive || state.usedCardsReviewPending || state.detectiveReviewPending || state.phase !== 'turn' || !state.remainingSlots.length) return
   const slotPosition = Math.floor(Math.random() * state.remainingSlots.length)
   state.drawnSlot = state.remainingSlots[slotPosition]!
   state.remainingSlots.splice(slotPosition, 1)
@@ -798,7 +813,7 @@ function handleClick(event: Event) {
 }
 
 function applyControls() {
-  if (!options.localPlayerId) return
+  if (!options.localPlayerId && !options.canControlPlayer) return
   const canControlTurn = canControl()
   root?.querySelectorAll<HTMLButtonElement>('[data-klatschen-action], [data-klatschen-target], [data-klatschen-held]').forEach((button) => {
     if (canControlTurn) return
@@ -993,7 +1008,7 @@ function updateMiddleLayout() {
 
 function removeRevealedCardBack() {
   window.clearTimeout(revealTimer)
-  if (state.phase !== 'card') return
+  if (state.phase !== 'card' || !canControl()) return
   if (isAuroraTheme()) {
     const finish = () => {
       root?.querySelector('.klatschen-drawn-back')?.remove()
@@ -1040,7 +1055,7 @@ function render() {
   } else if (isFinished) {
     root.innerHTML = `<div class="busfahrer-shell setup-shell klatschen-shell is-finished"><section class="setup-stage"><div class="setup-stack"><h1 class="setup-title">BLOBBEN</h1>${content}</div></section></div>`
   } else {
-    const rightButton = usesIllustratedCards()
+    const rightButton = usesIllustratedCards() || options.onSettings
       ? '<button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-klatschen-action="settings"><svg class="blobben-settings-gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 2h4l.6 2.5c.6.2 1.1.4 1.6.7l2.2-1.3 2.8 2.8-1.3 2.2c.3.5.5 1 .7 1.6l2.4.5v4l-2.4.6c-.2.6-.4 1.1-.7 1.6l1.3 2.2-2.8 2.8-2.2-1.3c-.5.3-1 .5-1.6.7L14 24h-4l-.6-2.4c-.6-.2-1.1-.4-1.6-.7l-2.2 1.3-2.8-2.8 1.3-2.2c-.3-.5-.5-1-.7-1.6L1 15v-4l2.4-.5c.2-.6.4-1.1.7-1.6L2.8 6.7l2.8-2.8 2.2 1.3c.5-.3 1-.5 1.6-.7L10 2Zm2 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>Einstellungen</span></button>'
       : '<button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-klatschen-action="restart">Neu starten</button>'
     const header = `<header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action ipad-pwa-header-button" type="button" data-action="back">Beenden</button><div><p>BLOBBA präsentiert</p><h1>BLOBBEN</h1></div>${rightButton}</header>`

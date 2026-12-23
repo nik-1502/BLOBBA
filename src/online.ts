@@ -5,6 +5,7 @@ export type OnlineMember = {
   id: string
   group_id: string
   user_id: string
+  slot_id: string
   name: string
   avatar_id: string | null
   is_host: boolean
@@ -16,7 +17,18 @@ export type OnlineGroup = {
   invite_code: string
   status: 'lobby' | 'playing' | 'finished'
   game_key: string
+  is_hybrid?: boolean
   game_state: unknown | null
+}
+
+export type OnlineSlot = { id: string; name: string; avatar: string; avatarColor: string }
+export type OnlineInvitation = {
+  status: OnlineGroup['status']
+  game_key: string
+  slots: OnlineSlot[]
+  own_slot_id: string | null
+  is_hybrid: boolean
+  group_id?: string
 }
 
 export type OnlineGroupSnapshot = {
@@ -29,10 +41,6 @@ function requireClient() {
   return supabase
 }
 
-function createInviteCode() {
-  return crypto.randomUUID().slice(0, 8).toUpperCase()
-}
-
 export function onlineAvailable() {
   return isSupabaseConfigured && Boolean(supabase)
 }
@@ -40,33 +48,42 @@ export function onlineAvailable() {
 export async function getSession() {
   if (!supabase) return null
   const { data, error } = await supabase.auth.getSession()
-  console.log('[Auth] current session', data.session)
   if (error) throw error
   return data.session
 }
 
 export function onAuthChanged(callback: (session: Session | null) => void) {
   if (!supabase) return () => {}
-  const { data } = supabase.auth.onAuthStateChange((event, session) => {
-    console.log('[Auth] state changed', event, session)
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
     callback(session)
   })
   return () => data.subscription.unsubscribe()
 }
 
+/** Creates an authenticated guest only when the player starts an online action.
+ * Supabase guests use a normal authenticated JWT and the same room RLS as
+ * permanent accounts, but no email/password or personal contact data. */
+export async function signInAsGuest() {
+  const { data, error } = await requireClient().auth.signInAnonymously()
+  if (error) {
+    if (error.code === 'anonymous_provider_disabled') throw new Error('Gastzugang ist auf dem Server noch nicht freigeschaltet.')
+    if (error.status === 429) throw new Error('Zu viele Versuche. Bitte warte kurz und versuche es erneut.')
+    throw error
+  }
+  if (!data.session) throw new Error('Gastzugang konnte nicht gestartet werden.')
+  return data.session
+}
+
 export async function signUp(email: string, password: string) {
-  console.log('[Auth] signUp clicked', email)
-  const { data, error } = await requireClient().auth.signUp({ email, password })
-  console.log('[Auth] signUp response', data)
+  const emailRedirectTo = new URL(window.location.pathname, window.location.origin).href
+  const { data, error } = await requireClient().auth.signUp({ email, password, options: { emailRedirectTo } })
   if (error) console.error('[Auth] signUp error', error)
   if (error) throw error
   return data
 }
 
 export async function signIn(email: string, password: string) {
-  console.log('[Auth] signIn clicked', email)
   const { data, error } = await requireClient().auth.signInWithPassword({ email, password })
-  console.log('[Auth] signIn response', data)
   if (error) console.error('[Auth] signIn error', error)
   if (error) throw error
   return data.session
@@ -100,49 +117,77 @@ export async function loadRemoteProfile(userId: string) {
   return data as { name: string; avatar_id: string | null } | null
 }
 
-export async function createOnlineGroup(user: User, name: string, avatarId: string | null, gameKey = 'blobfahrer') {
-  const inviteCode = createInviteCode()
-  const { data: group, error: groupError } = await requireClient()
-    .from('game_groups')
-    .insert({ host_user_id: user.id, invite_code: inviteCode, game_key: gameKey, status: 'lobby' })
-    .select()
-    .single()
-  if (groupError) throw groupError
-  await joinOnlineGroup(group.invite_code, user, name, avatarId, true)
+// Composite RPC results may be represented as a row or a one-row array by
+// different PostgREST versions; validate before using any group identifiers.
+function parseGroupResult(data: unknown): OnlineGroup {
+  const group = Array.isArray(data) && data.length === 1 ? data[0] : data
+  if (!group || typeof group !== 'object' || typeof (group as OnlineGroup).id !== 'string'
+      || typeof (group as OnlineGroup).invite_code !== 'string') {
+    throw new Error('Der Server hat keine gültige Gruppe zurückgegeben.')
+  }
   return group as OnlineGroup
 }
 
-export async function joinOnlineGroup(inviteCode: string, user: User, name: string, avatarId: string | null, hostOverride = false) {
-  const normalizedCode = inviteCode.trim().toUpperCase()
-  const { data: group, error: groupError } = await requireClient()
-    .from('game_groups')
-    .select()
-    .eq('invite_code', normalizedCode)
-    .maybeSingle()
-  if (groupError) throw groupError
-  if (!group) throw new Error('Gruppe nicht gefunden.')
-  const isHost = hostOverride || group.host_user_id === user.id
-  const { error: memberError } = await requireClient().from('game_members').upsert({
-    group_id: group.id,
-    user_id: user.id,
-    name,
-    avatar_id: avatarId,
-    is_host: isHost,
-    joined_at: new Date().toISOString(),
-  }, { onConflict: 'group_id,user_id' })
-  if (memberError) throw memberError
-  return group as OnlineGroup
+export async function createOnlineGroup(_user: User, name: string, avatarId: string | null, gameKey = 'blobfahrer') {
+  const { data, error } = await requireClient().rpc('blobba_create_group', { p_game_key: gameKey, p_name: name, p_avatar_id: avatarId })
+  if (error) throw error
+  return parseGroupResult(data)
+}
+
+export async function joinOnlineGroup(inviteCode: string, _user: User, name: string, avatarId: string | null) {
+  const { data, error } = await requireClient().rpc('blobba_join_group', { p_invite_code: inviteCode.trim().toUpperCase(), p_name: name, p_avatar_id: avatarId })
+  if (error) throw error
+  return parseGroupResult(data)
+}
+
+export async function createHybridGroup(gameState: unknown, name: string, avatarId: string | null, slotId: string) {
+  const { data, error } = await requireClient().rpc('blobba_create_hybrid', {
+    p_game_state: gameState, p_name: name, p_avatar_id: avatarId, p_slot_id: slotId,
+  })
+  if (error) throw error
+  return parseGroupResult(data)
+}
+
+export async function fetchOnlineInvitation(inviteCode: string): Promise<OnlineInvitation> {
+  const { data, error } = await requireClient().rpc('blobba_available_slots', { p_invite_code: inviteCode.trim().toUpperCase() })
+  if (error) throw error
+  const result = Array.isArray(data) && data.length === 1 ? data[0] : data
+  if (!result || typeof result !== 'object' || !Array.isArray(result.slots) || !['lobby', 'playing', 'finished'].includes(result.status)) {
+    throw new Error('Die Einladung konnte nicht geöffnet werden.')
+  }
+  return result as OnlineInvitation
+}
+
+export async function claimOnlineSlot(inviteCode: string, slotId: string) {
+  const { data, error } = await requireClient().rpc('blobba_claim_slot', {
+    p_invite_code: inviteCode.trim().toUpperCase(), p_slot_id: slotId,
+  })
+  if (error) throw error
+  return parseGroupResult(data)
+}
+
+export async function transferOnlineToOffline(groupId: string, slotId: string) {
+  const { error } = await requireClient().rpc('blobba_transfer_offline', {
+    p_group_id: groupId, p_recipient_slot_id: slotId,
+  })
+  if (error) throw error
+}
+
+export async function takeOfflineGame(groupId: string): Promise<unknown> {
+  const { data, error } = await requireClient().rpc('blobba_take_offline', { p_group_id: groupId })
+  if (error) throw error
+  return Array.isArray(data) && data.length === 1 ? data[0] : data
 }
 
 export async function fetchGroupSnapshot(groupId: string) {
   const client = requireClient()
   const [{ data: group, error: groupError }, { data: members, error: membersError }] = await Promise.all([
-    client.from('game_groups').select().eq('id', groupId).single(),
+    client.rpc('blobba_get_group', { p_group_id: groupId }),
     client.from('game_members').select().eq('group_id', groupId).order('joined_at', { ascending: true }),
   ])
   if (groupError) throw groupError
   if (membersError) throw membersError
-  return { group: group as OnlineGroup, members: (members ?? []) as OnlineMember[] }
+  return { group: parseGroupResult(group), members: (members ?? []) as OnlineMember[] }
 }
 
 export function subscribeToGroup(groupId: string, callback: () => void) {
@@ -151,8 +196,10 @@ export function subscribeToGroup(groupId: string, callback: () => void) {
   const channel: RealtimeChannel = client.channel(`game-group-${groupId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'game_groups', filter: `id=eq.${groupId}` }, callback)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'game_members', filter: `group_id=eq.${groupId}` }, callback)
-    .subscribe()
-  return () => { void client.removeChannel(channel) }
+    .subscribe((status) => { if (status === 'SUBSCRIBED') callback() })
+  // Reconcile missed Realtime updates and reconnects, including backgrounded mobile browsers.
+  const interval = window.setInterval(callback, 6000)
+  return () => { window.clearInterval(interval); void client.removeChannel(channel) }
 }
 
 export async function removeOnlineMember(groupId: string, userId: string) {
@@ -160,19 +207,30 @@ export async function removeOnlineMember(groupId: string, userId: string) {
   if (error) throw error
 }
 
-export async function leaveOnlineGroup(groupId: string, userId: string) {
-  await removeOnlineMember(groupId, userId)
+export async function leaveOnlineGroup(groupId: string, _userId: string) {
+  const { error } = await requireClient().rpc('blobba_leave_group', { p_group_id: groupId })
+  if (error) throw error
 }
 
 export async function updateOnlineGameState(groupId: string, gameState: unknown, status: OnlineGroup['status'] = 'playing') {
+  if (gameState && typeof gameState === 'object' && 'players' in gameState) {
+    const { error } = await requireClient().rpc('blobba_update_blobben', { p_group_id: groupId, p_game_state: gameState, p_status: status })
+    if (error) throw error
+    return
+  }
   const { error } = await requireClient().from('game_groups').update({
     status,
     game_state: gameState,
     updated_at: new Date().toISOString(),
-  }).eq('id', groupId)
+  }).eq('id', groupId).select('id').single()
   if (error) throw error
 }
 
 export function inviteUrl(inviteCode: string, gameKey = 'busfahrer') {
   return `${window.location.origin}${window.location.pathname}#${gameKey}-online?invite=${encodeURIComponent(inviteCode)}`
+}
+
+export async function repairOnlineBlobben(groupId: string) {
+  const { error } = await requireClient().rpc('blobba_update_blobben', { p_group_id: groupId, p_game_state: null, p_status: 'playing' })
+  if (error) throw error
 }

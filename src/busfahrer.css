@@ -1940,3 +1940,48 @@ html.is-standalone #app > .busfahrer-page.player-selection-page::after {
     font-size: clamp(1rem, 5vw, 1.55rem) !important;
   }
 }
+
+/* Online guest identity uses the current theme's roster/avatar controls. */
+.online-panel .online-identity-table .player-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.online-panel .online-identity-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+}
+.online-panel .online-name-label {
+  display: block;
+  font-size: .82rem;
+  font-weight: 600;
+  opacity: .8;
+}
+.online-panel .online-identity-name .player-entry-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.online-panel .online-actions:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.online-panel .online-secondary-action { width: 100%; margin-top: 8px; }
+.online-panel .online-identity-table { margin-bottom: 12px; }
+.player-avatar-dialog [data-modal-close] { width: 100%; margin-top: 14px; }
+.player-selection-page .online-panel .online-identity-name .player-entry-input {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+/* Hybrid Blobben identity / device picker. Existing themes still determine
+   the game-button colors; only the list geometry is shared. */
+.hybrid-slot-list { display: grid; width: 100%; gap: 8px; max-height: min(45dvh, 360px); overflow-y: auto; padding: 3px; }
+.hybrid-slot-dialog, .blobben-settings-backdrop .game-leave-dialog { max-height: calc(100dvh - 28px); overflow-y: auto; }
+.hybrid-slot-list .game-button.hybrid-slot { display: grid; grid-template-columns: 44px minmax(0, 1fr) 18px; align-items: center; gap: 10px; text-align: left; width: 100%; min-height: 62px; padding: 7px 10px; }
+.hybrid-slot-avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--slot-avatar-color, #40586a); }
+.hybrid-slot-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.hybrid-slot-text { display: grid; gap: 3px; min-width: 0; }
+.hybrid-slot-text strong { overflow-wrap: anywhere; font-size: .96rem; }
+.hybrid-slot-text small { font-size: .78rem; opacity: .8; }
+.hybrid-slot-arrow { font-size: 1.4rem; opacity: .8; }
+.hybrid-invite-input { width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 10px; background: rgba(15,23,42,.35); color: inherit; font: inherit; }
+.hybrid-game-notice { position: fixed; z-index: 9999; inset-inline: max(16px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); max-width: 440px; margin-inline: auto; text-align: center; background: #102837; color: #fff; padding: 14px 18px; border: 1px solid #6f9da7; border-radius: 16px; box-shadow: 0 8px 30px #0007; font-weight: 650; }

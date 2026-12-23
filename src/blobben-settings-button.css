@@ -9,3 +9,4 @@ html[data-theme-choice='green'] #klatschen-game [data-klatschen-action='settings
 html[data-theme-choice='green'] #klatschen-game [data-klatschen-action='settings'] .blobben-settings-gear {
   display: none;
 }
+html:not([data-theme-choice='aurora']):not([data-theme-choice='green']) #klatschen-game [data-klatschen-action='settings'] .blobben-settings-gear { display: none; }

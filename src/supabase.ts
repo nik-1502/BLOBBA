@@ -1,7 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Publishable credentials are intentionally public client configuration.
+// RLS and authenticated RPCs protect the underlying database.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://mtubocebshtkeawxqdme.supabase.co"
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_uwyD5YNVG07yLd3sn5zeVQ_2FPOSdoA"
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 

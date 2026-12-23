@@ -261,3 +261,18 @@ html.is-ipad-tablet .klatschen-next-button {
 .klatschen-drawn-card.effect-reverse .klatschen-reverse-card-icon {
   transform: translate(-1.65%, calc(-.74% - 4px));
 }
+
+/* Online observers receive and render only the back, without a front node. */
+.klatschen-drawn-card.is-private-back .klatschen-drawn-inner {
+  animation-name: klatschen-private-draw;
+}
+.klatschen-drawn-card.is-private-back .klatschen-drawn-inner.is-settled {
+  animation: none; transform: none;
+}
+.klatschen-drawn-card.is-private-back .klatschen-drawn-back {
+  animation: none; visibility: visible;
+}
+@keyframes klatschen-private-draw {
+  from { transform: translate(var(--draw-x),var(--draw-y)) scale(var(--draw-scale)); }
+  to { transform: none; }
+}

@@ -107,6 +107,7 @@ export function reconcileAuroraBoard(root: HTMLElement, content: string, onDepar
   }
   if (nextCard) {
     if (!oldCard || oldCard.dataset.auroraDrawIndex !== nextCard.dataset.auroraDrawIndex
+      || oldCard.classList.contains('is-private-back') !== nextCard.classList.contains('is-private-back')
       || oldCard.classList.contains('is-aurora-departing')) {
       oldCard?.remove()
       board.append(nextCard)

@@ -1690,3 +1690,96 @@ html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.s
   mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='3.7'/%3E%3Cpath d='M4.5 21v-1.6a7.5 7.5 0 0 1 15 0V21z'/%3E%3C/svg%3E");
   -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='3.7'/%3E%3Cpath d='M4.5 21v-1.6a7.5 7.5 0 0 1 15 0V21z'/%3E%3C/svg%3E");
 }
+
+/* The spy prompt is a real modal layered over the card, not an ordinary
+   flow item behind the playing table. It stays contained in the board. */
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-backdrop {
+  position:absolute;
+  inset:0;
+  z-index:25;
+  display:grid;
+  place-items:center;
+  padding:clamp(12px,4vw,24px);
+  background:#06101acb;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  pointer-events:auto;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-dialog {
+  width:min(430px,100%);
+  max-height:100%;
+  min-height:0;
+  padding:clamp(20px,5vw,36px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:1px solid #8eb6bf7d;
+  border-radius:22px;
+  background:linear-gradient(155deg,#253f50,#172c3c);
+  box-shadow:0 20px 46px #050c16bb;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-dialog h2 {
+  color:var(--aurora-gold);
+  font-size:clamp(1.15rem,4.6vw,1.55rem);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-dialog p {
+  color:var(--aurora-text);
+  line-height:1.55;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-dialog .game-button {
+  width:100%;
+  min-height:50px;
+}
+@media (orientation:landscape) and (max-height:500px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-dialog {
+    gap:10px;
+    padding:12px 18px;
+  }
+}
+
+/* The primary profile is a scrollable collection with a fixed action footer.
+   The button no longer disappears beneath the twenty Octi skins. */
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel:has(.aurora-profile-save-footer) {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  gap:0;
+  overflow:hidden !important;
+  padding-bottom:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content {
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-width:thin;
+  scrollbar-color:#81a9af70 transparent;
+  touch-action:pan-y;
+  overscroll-behavior:contain;
+  padding:0 2px 6px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content .profile-auth-row {
+  position:static;
+  margin:0 0 12px;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content .avatar-fieldset {
+  margin-bottom:12px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer {
+  position:relative;
+  z-index:3;
+  padding:12px 0 max(12px,env(safe-area-inset-bottom,0px));
+  border-top:1px solid #8eb6bf38;
+  background:linear-gradient(180deg,#142838ee,#101d2d);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer .profile-save-button {
+  margin:0;
+}
+@media (orientation:landscape) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel:has(.aurora-profile-save-footer) {
+    grid-template-rows:auto auto;
+    overflow:visible !important;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content {overflow:visible;}
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer {position:sticky;bottom:0;}
+}
