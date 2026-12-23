@@ -1,6 +1,6 @@
 // Studio effects are original rendered samples. The previous sound design
 // remains recoverable from the release documented in assets/audio/studio/README.md.
-import { cueVariation, inferControlSound } from './soundPolicy.ts'
+import { cueVariation, inferControlSound, resolveSoundAsset } from './soundPolicy.ts'
 
 const soundFiles = import.meta.glob<string>('../assets/audio/studio/*.mp3', {
   eager: true, import: 'default', query: '?url',
@@ -48,24 +48,17 @@ function clampVolume(value: number) {
 }
 
 function soundUrl(name: string) {
-  return soundFiles[`../assets/audio/studio/${name}.mp3`]
+  return soundFiles[`../assets/audio/studio/${resolveSoundAsset(name)}.mp3`]
 }
 
 let sessionReleaseTimer: number | undefined
-let effectsSessionType: 'ambient' | 'playback' | undefined
-
-function configureEffectsSession(playing: boolean) {
-  // iOS's Ambient category is muted by the Ring/Silent switch. Use the
-  // Playback category only for the lifetime of audible game effects,
-  // then remove it so WebKit no longer advertises a Now Playing session.
-  const type = playing && isAppleMobile ? 'playback' : 'ambient'
-  if (effectsSessionType === type) return
+function configureEffectsSession() {
+  // User's preference: iOS Silent mode must be respected. Ambient Web Audio
+  // does not request the playback category or register a Now Playing session.
+  // Never use a media element on an iPhone/iPad.
   try {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-    if (session) {
-      session.type = type
-      effectsSessionType = type
-    }
+    if (session && session.type !== 'ambient') session.type = 'ambient'
   } catch { /* Older browsers use their default Web Audio category. */ }
 }
 
@@ -76,7 +69,7 @@ function cancelSessionRelease() {
 
 function releaseEffectsSession() {
   cancelSessionRelease()
-  configureEffectsSession(false)
+  configureEffectsSession()
 }
 
 function releaseEffectsSessionWhenIdle() {
@@ -99,7 +92,8 @@ function createContext() {
   return context
 }
 
-function cacheSample(ctx: AudioContext, name: string): Promise<AudioBuffer | null> {
+function cacheSample(ctx: AudioContext, cue: string): Promise<AudioBuffer | null> {
+  const name = resolveSoundAsset(cue)
   const cached = buffers.get(name)
   if (cached) return Promise.resolve(cached)
   const pending = loading.get(name)
@@ -153,7 +147,7 @@ export function setSoundEffectsVolume(value: number) {
 export function unlockAudio(): Promise<boolean> {
   if (!enabled || document.hidden || volume === 0) return Promise.resolve(false)
   cancelSessionRelease()
-  configureEffectsSession(true)
+  configureEffectsSession()
   if (context?.state === 'running') {
     releaseEffectsSessionWhenIdle()
     return Promise.resolve(true)
@@ -228,7 +222,7 @@ function playMediaFallback(name: SoundName) {
 function playBuffer(name: SoundName, sample: AudioBuffer) {
   if (!context || context.state !== 'running' || !master || !enabled || volume === 0 || document.hidden) return
   cancelSessionRelease()
-  configureEffectsSession(true)
+  configureEffectsSession()
   const source = context.createBufferSource()
   source.buffer = sample
   const count = cuePlayCounts.get(name) ?? 0
@@ -245,16 +239,19 @@ function playBuffer(name: SoundName, sample: AudioBuffer) {
     cueGain.disconnect()
     releaseEffectsSessionWhenIdle()
   }, { once: true })
-  source.start(context.currentTime + (isAppleMobile ? .025 : 0))
+  const resultOffset = name === 'answer-correct' || name === 'answer-wrong' ? .13 : 0
+  source.start(context.currentTime + resultOffset + (isAppleMobile ? .025 : 0))
 }
 
 export function playSound(name: SoundName) {
   if (!enabled || volume === 0 || document.hidden) return
   if (clickDispatchActive) soundPlayedForClick = true
+  // Use the short authentic card turn followed by the restored result cue.
+  if (name === 'answer-correct' || name === 'answer-wrong') playSound('pyramid-card-reveal')
   stopSound(name)
   cancelSessionRelease()
-  configureEffectsSession(true)
-  const sample = buffers.get(name)
+  configureEffectsSession()
+  const sample = buffers.get(resolveSoundAsset(name))
   if (context?.state === 'running' && sample) {
     playBuffer(name, sample)
     return

@@ -41,3 +41,29 @@ const variations = [{ rate: 1, gain: 1 }, { rate: 1.025, gain: .94 }, { rate: .9
 export function cueVariation(name: SoundName, index: number) {
   return subtleVariation.has(name) ? variations[index % variations.length]! : variations[0]!
 }
+
+// Reuse the exact Studio II sound recordings Niklas preferred. Semantic
+// events still differ where it matters; no newer, shrill samples are loaded.
+export const soundAliases = {
+  'nav-open': 'ui-confirm',
+  'panel-open': 'ui-confirm',
+  'panel-close': 'ui-back',
+  'settings-open': 'notification',
+  'roster-open': 'player-change',
+  'ui-select': 'ui-click',
+  'toggle-on': 'favorite-on',
+  'toggle-off': 'favorite-off',
+  'player-add': 'ui-confirm',
+  'player-remove': 'ui-delete',
+  'avatar-select': 'favorite-on',
+  'card-info-open': 'notification',
+  'step-up': 'ui-click',
+  'step-down': 'ui-click',
+  'answer-correct': 'correct',
+  'answer-wrong': 'wrong',
+} as const satisfies Partial<Record<SoundName, SoundName>>
+
+export function resolveSoundAsset(name: string): string {
+  const aliases: Partial<Record<string, string>> = soundAliases
+  return aliases[name] ?? name
+}

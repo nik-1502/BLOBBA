@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inferControlSound, cueVariation } from '../src/audio/soundPolicy.ts'
+import { inferControlSound, cueVariation, resolveSoundAsset } from '../src/audio/soundPolicy.ts'
 
 test('sound direction maps distinct controls to semantic cue families', () => {
   const cases = [
@@ -31,4 +31,11 @@ test('repeat variation is subtle and precise game cues keep their timing', () =>
   for (const name of ['blobben-card-deal','blobben-card-draw','correct','answer-correct','wrong','settings-open']) {
     for(let i=0;i<5;i++) assert.deepEqual(cueVariation(name,i),{rate:1,gain:1})
   }
+})
+
+test('new semantic controls reuse the preferred earlier recordings without shrill new assets', () => {
+  assert.equal(resolveSoundAsset('settings-open'), 'notification')
+  assert.equal(resolveSoundAsset('roster-open'), 'player-change')
+  assert.equal(resolveSoundAsset('toggle-on'), 'favorite-on')
+  assert.equal(resolveSoundAsset('blobben-card-deal'), 'blobben-card-deal')
 })
