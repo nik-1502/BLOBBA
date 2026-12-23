@@ -998,3 +998,52 @@
     width:40px;height:40px;padding:8px;top:8px;right:8px;
   }
 }
+
+/* A revealed spy mission is a real task card, not a narrow strip
+   squeezed between two full-width buttons. Keep unrelated controls and
+   the private-task access rules unchanged. */
+@media (orientation: landscape) {
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-dialog.klatschen-detective-review:has(> .klatschen-detective-secret[open]) {
+    --spy-close-height: clamp(32px,8dvh,46px);
+    --spy-task-padding: clamp(6px,1.7dvh,14px);
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-rows: auto minmax(0,auto) auto;
+    grid-template-areas: 'title title' 'reveal explanation' 'reveal advance';
+    align-items: stretch;
+    column-gap: clamp(8px,2.2vw,20px);
+    row-gap: clamp(4px,1.4dvh,10px);
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review > .klatschen-detective-secret[open] {
+    position: relative; display: flex; flex-direction: column; justify-content: center;
+    align-self: stretch; min-width: 0; min-height: 0;
+    padding: var(--spy-task-padding); gap: clamp(5px,1.35dvh,10px);
+    border: 1px solid #8cc9c875; border-radius: 14px;
+    background: radial-gradient(ellipse at 30% 10%,#325561,#152839 75%);
+    box-shadow: inset 0 1px 0 #e4ffff18, 0 5px 15px #06132138;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review > .klatschen-detective-secret[open] summary {
+    position: static; inset: auto; order: 2; flex: 0 0 auto; margin: 0;
+    width: 100%; height: var(--spy-close-height); min-height: var(--spy-close-height);
+    padding: 4px 6px; border-radius: 9px;
+    font-size: clamp(.72rem,3.7dvh,.96rem);
+    background: #142a3d; border: 1px solid #8eb6bf65; color: #c9efeb;
+    box-shadow: none;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-held-dialog.klatschen-detective-review > .klatschen-detective-secret[open] .klatschen-detective-review-task {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; order: 1;
+    gap: clamp(4px,1.15dvh,9px); width: 100%; margin: 0; padding: 0;
+    border: 0; border-radius: 0; background: transparent;
+    text-align: center; color: #f5ffff;
+    font-size: clamp(.86rem,4.2dvh,1.19rem); line-height: 1.25; font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-secret[open]::details-content {order: 1;}
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-secret[open] .klatschen-detective-task-label {
+    display: block; color: #9de2d8;
+    font-size: clamp(.64rem,2.9dvh,.87rem); line-height: 1.1;
+    letter-spacing: .045em; font-weight: 750;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-detective-review:has(> .klatschen-detective-secret[open]) > p {
+    align-self: center; text-align: left; padding: 0; color: #c5d5e0;
+  }
+}

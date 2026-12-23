@@ -1,10 +1,12 @@
+import reverseIconInline from './assets/aurora/icons/reverse.webp?inline'
+
 /** Aurora's visual variants are presentation only: player IDs, saved avatar
  * sources, cards, deck counts and multiplayer state remain theme-independent. */
 export function isAuroraTheme() {
   return document.documentElement.dataset.themeChoice === 'aurora'
 }
 
-const icons = import.meta.glob('./assets/aurora/icons/*.webp', {
+const icons = import.meta.glob(['./assets/aurora/icons/*.webp', '!./assets/aurora/icons/reverse.webp'], {
   eager: true, query: '?url', import: 'default',
 }) as Record<string, string>
 
@@ -18,7 +20,9 @@ export const auroraIconBySymbol: Record<string, string> = {
 }
 
 export function auroraCardIconMarkup(name: string, extraClass = '') {
-  const asset = icons[`./assets/aurora/icons/${name}.webp`] ?? icons['./assets/aurora/icons/bolt.webp']
+  // Keep this repeatedly visible icon in the bundle: even a stale shortcut
+  // or interrupted image request cannot leave a broken Reverse placeholder.
+  const asset = name === 'reverse' ? reverseIconInline : icons[`./assets/aurora/icons/${name}.webp`] ?? icons['./assets/aurora/icons/bolt.webp']
   return `<img class="klatschen-effect-icon aurora-card-icon${extraClass ? ' ' + extraClass : ''}" src="${asset}" alt="" aria-hidden="true" draggable="false">`
 }
 

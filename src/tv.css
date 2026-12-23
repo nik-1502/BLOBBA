@@ -445,3 +445,121 @@ html[data-tv=true] .player-reorder-handle[data-tv-focus=reorder] {cursor:grabbin
     font-size:clamp(1.15rem,3vh,1.9rem)!important;
   }
 }
+
+/* WebKit can clip overhanging glyph pixels when the gradient text's box
+   ends at the advance of a tightly tracked final letter. Reserve paint
+   room for the complete wordmark and its shadow, not more font scaling. */
+html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page :is(.hero-header,.aurora-brand,.aurora-brand-type) {
+  overflow:visible;
+}
+html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-brand-type {
+  flex:0 0 auto; min-width:0;
+}
+html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-brand-name {
+  display:block; width:max-content; max-width:none; white-space:nowrap; overflow:visible;
+  padding-inline:.14em; padding-block:.06em;
+}
+
+/* A wide, distance-readable TV gallery: both covers use the phone's
+   landscape-card composition, with enough room for navigation above. */
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .home-page {
+    --tv-home-gap:clamp(10px,1.8vh,22px);
+    --tv-home-head:clamp(90px,20vh,218px);
+    --tv-home-control:clamp(42px,8vh,84px);
+    --tv-home-section:clamp(25px,4.4vh,46px);
+    --tv-home-tile:clamp(128px,min(calc(100dvh - var(--wide-inset-top) - var(--wide-inset-bottom) - var(--tv-home-head) - var(--tv-home-control) - var(--tv-home-section) - 5 * var(--tv-home-gap)),calc((100vw - var(--wide-inset-left) - var(--wide-inset-right) - var(--tv-home-gap)) * .29)),570px);
+    --aurora-home-width:100%;
+    width:100%;height:100dvh;min-height:0;max-width:none;
+    padding:var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
+    gap:var(--tv-home-gap);justify-content:center;align-items:center;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .home-page:has(.category-menu:not([hidden])) {justify-content:flex-start;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .hero-header {
+    width:100%;height:var(--tv-home-head);min-height:var(--tv-home-head);margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-brand {gap:clamp(10px,1.8vw,32px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-mascot {
+    width:clamp(90px,15vw,230px);height:100%;max-height:var(--tv-home-head);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-brand-name {
+    font-size:clamp(2rem,min(6.6vw,11vh),6.6rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-edition {
+    font-size:clamp(.76rem,1.7vh,1.25rem);gap:clamp(7px,.8vw,14px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-edition::before,
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-edition::after {width:clamp(16px,2vw,36px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-profile-button {
+    top:var(--wide-inset-top);
+    width:clamp(52px,8vh,86px);height:clamp(52px,8vh,86px);
+    padding:clamp(12px,2vh,22px);border-radius:clamp(15px,2vw,26px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-settings-button {left:var(--wide-inset-left);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-user-button {right:var(--wide-inset-right);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-games-area {
+    width:100%;max-width:none;min-width:0;flex:0 0 auto;gap:var(--tv-home-gap);transform:none;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-filters {
+    display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:var(--tv-home-gap);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-filters .category-menu {grid-column:1/-1;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page :is(.game-search,.game-toolbar > button) {
+    height:var(--tv-home-control);min-height:var(--tv-home-control);border-radius:clamp(14px,1.7vw,25px);
+    padding:clamp(8px,1.4vw,25px);font-size:clamp(1.03rem,2.7vh,1.8rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-search input {
+    font-size:clamp(1.05rem,2.8vh,1.9rem)!important;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-toolbar > button {
+    font-size:clamp(1.05rem,2.8vh,1.9rem)!important;gap:clamp(12px,1.2vw,22px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-toolbar > button > svg,
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-search > svg {
+    width:clamp(20px,3.8vh,38px);height:clamp(20px,3.8vh,38px);flex-shrink:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-section-title {
+    height:var(--tv-home-section);margin:0;font-size:clamp(1.35rem,3.9vh,2.6rem);line-height:1;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--tv-home-gap);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .busfahrer-button {
+    width:100%;height:var(--tv-home-tile);min-height:var(--tv-home-tile);
+    border-radius:clamp(20px,2.3vw,40px);padding:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .busfahrer-button-image {
+    inset:0 0 0 auto;width:75%;height:100%;object-fit:cover;object-position:center 55%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .busfahrer-button::after {
+    background:linear-gradient(90deg,#0e2032 1%,#112638 24%,#112638d9 35%,#11263855 59%,transparent 96%),linear-gradient(0deg,#0e203255,transparent 36%);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .busfahrer-button-label {
+    left:4.5%;top:33%;bottom:auto;right:5%;width:90%;
+    font-size:clamp(1.35rem,min(3.3vw,4.8vh),3.3rem);line-height:1.04;white-space:nowrap;
+    overflow:visible;padding-right:.09em;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-game-tag {
+    left:4.5%;right:19%;bottom:8%;font-size:clamp(.9rem,2.5vh,1.6rem);line-height:1.15;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .favorite-heart-button {
+    top:clamp(9px,1.5vh,18px);right:clamp(9px,1.5vh,18px);
+    width:clamp(42px,7vh,76px);height:clamp(42px,7vh,76px);padding:clamp(9px,1.6vh,18px);
+    border-radius:clamp(12px,1.4vw,22px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-play-mark {
+    right:clamp(9px,1.8vh,22px);bottom:clamp(9px,1.8vh,22px);
+    width:clamp(43px,7vh,76px);height:clamp(43px,7vh,76px);
+    border-radius:clamp(12px,1.4vw,22px);font-size:clamp(1rem,3vh,1.8rem);
+  }
+}
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-filters .game-search {
+    grid-column:1;grid-row:1;width:100%;min-width:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-filters .game-toolbar {
+    grid-column:2;grid-row:1;width:100%;min-width:0;gap:var(--tv-home-gap);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .game-filters .category-menu {
+    grid-column:1/-1;grid-row:2;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .home-page .home-section-title {width:100%;max-width:none;}
+}

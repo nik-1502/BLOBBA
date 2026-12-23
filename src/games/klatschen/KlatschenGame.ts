@@ -444,7 +444,7 @@ function detectiveTaskReviewMarkup() {
   if (!canControl() || !state.detectiveReviewPending || state.phase !== 'turn' || !currentPlayer().detectiveTask) return ''
   const disabled = canControl() ? '' : 'disabled'
   const task = currentPlayer().detectiveTask!.task
-  const taskReveal = canControl() ? `<details class="klatschen-detective-secret"><summary class="game-button"><span class="klatschen-secret-open">Aufgabe öffnen</span><span class="klatschen-secret-close">Aufgabe schließen</span></summary><p class="klatschen-detective-review-task">${escapeHtml(task)}</p></details>` : ''
+  const taskReveal = canControl() ? `<details class="klatschen-detective-secret"><summary class="game-button"><span class="klatschen-secret-open">Aufgabe öffnen</span><span class="klatschen-secret-close">Aufgabe schließen</span></summary><p class="klatschen-detective-review-task"><span class="klatschen-detective-task-label">Deine geheime Aufgabe</span><span class="klatschen-detective-task-text">${escapeHtml(task)}</span></p></details>` : ''
   return `<div class="klatschen-held-dialog-backdrop"><section class="klatschen-held-dialog klatschen-detective-review" role="dialog" aria-modal="true" aria-labelledby="detective-review-title"><h2 id="detective-review-title">Hast du die Aufgabe geschafft?</h2>${taskReveal}<p>Wenn niemand die Aufgabe benennen kann, blobben alle anderen <span class="klatschen-detective-review-highlight">dreimal</span>. Wurde sie erraten, blobbst du <span class="klatschen-detective-review-highlight">dreimal</span>.</p><div><button class="game-button primary" data-klatschen-action="detective-review-continue" ${disabled}>Weiter</button></div></section></div>`
 }
 
