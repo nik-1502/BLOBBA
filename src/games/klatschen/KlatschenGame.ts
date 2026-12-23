@@ -981,7 +981,7 @@ function updateMiddleLayout() {
     avatar?.style.removeProperty('width')
     avatar?.style.removeProperty('height')
     root?.querySelector<HTMLElement>('.klatschen-turn')?.style.removeProperty('bottom')
-    if (isAuroraTheme() && window.matchMedia('(max-height: 620px)').matches) {
+    if (isAuroraTheme()) {
       // Compact landscape reserves complete left/right regions in CSS.
       // Keep card geometry responsive when rotating from a larger viewport.
       root?.querySelector<HTMLElement>('.klatschen-turn')?.style.removeProperty('width')
