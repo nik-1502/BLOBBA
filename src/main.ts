@@ -4,6 +4,7 @@ import { appLanguage, setAppLanguage, startLocalization } from './localization.t
 import { applyBusfahrerState, getBusfahrerState, mountBusfahrer, type BusfahrerGameState } from './busfahrer.ts'
 import { applyKlatschenState, getKlatschenState, mountKlatschen, restartKlatschenGame, type KlatschenGameState, type KlatschenPlayer } from './games/klatschen/KlatschenGame.ts'
 import { defaultKlatschenCardCount, klatschenCardGroups } from './games/klatschen/klatschenCards.ts'
+import { readLocalProfileStore, saveLocalProfileStore, type ProfileStore, type StoredProfile } from './localProfileStore.ts'
 import { chooseRandomAvatar, lobbyAvatarChoices } from './avatar-selection.ts'
 import { avatarColor, avatarDisplaySource, avatarOptions, avatarSource, avatarVisualMarkup, visibleAvatarId, visibleAvatarOptions } from './profiles.ts'
 import { getSoundSettings, playActionSound, playSound, setSoundEffectsEnabled, setSoundEffectsVolume } from './audio/audioManager.ts'
@@ -455,8 +456,6 @@ function showBlobbenSettingsMenu(initialView: 'menu' | 'invite' = 'menu') {
 }
 
 const BLOBBEN_SAVE_KEY = 'blobba.klatschen.save.v1'
-const PROFILE_STORAGE_KEY = 'blobba.profiles.v1'
-const PREVIOUS_PROFILE_STORAGE_KEY = atob('Z2V0ZHJ1bmsucHJvZmlsZXMudjE=')
 const FAVORITE_GAMES_STORAGE_KEY = 'blobbaFavoriteGames'
 const GAME_RULES_STORAGE_KEY = 'blobba.game-rules.v1'
 const CUSTOM_CARD_PRESETS_STORAGE_KEY = 'blobba.customCardPresets'
@@ -490,8 +489,6 @@ const routeScrollPositions = new Map<string, number>()
 let isPageTransitionRunning = false
 let skipNextHashRender = false
 
-type StoredProfile = { id: string; name: string; avatarId: string | null }
-type ProfileStore = { profiles: StoredProfile[]; activeProfileId: string; lastUsedProfileIds: string[] }
 type SetupPlayer = { id: string; profileId: string; name: string; avatarId: string | null; avatar: string; avatarColor: string }
 type ProfileEditorContext = { mode: 'primary' | 'new-player' | 'edit-player'; profileId?: string }
 type SetupMode = 'offline' | 'online'
@@ -730,7 +727,7 @@ const playerPinchController = {
   layer: null as HTMLElement | null,
 }
 const playerNameBeforeEditing = new Map<string, string>()
-let appTheme = loadInitialTheme(isStandaloneApp())
+let appTheme = loadInitialTheme()
 
 function isDarkAppTheme(theme: AppTheme = appTheme) {
   return theme === 'neon' || theme === 'neon-new' || theme === 'green' || theme === 'aurora'
@@ -740,17 +737,17 @@ function usesNewDarkStyle(theme: AppTheme = appTheme) {
   return theme === 'neon-new' || theme === 'green'
 }
 
-function applyAppTheme(theme: AppTheme) {
+function applyAppTheme(theme: AppTheme, remember = true) {
   appTheme = theme
   document.documentElement.dataset.theme = isDarkAppTheme(theme) ? 'neon' : 'light'
   document.documentElement.dataset.themeVariant = usesNewDarkStyle(theme) ? 'neon-new' : theme
   document.documentElement.dataset.themeChoice = theme
   const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (themeColor) themeColor.content = theme === 'aurora' ? '#101d2d' : isDarkAppTheme(theme) ? '#120012' : '#f75b04'
-  saveWebAppTheme(theme, isStandaloneApp())
+  if (remember) saveWebAppTheme(theme)
 }
 
-applyAppTheme(appTheme)
+applyAppTheme(appTheme, false)
 
 function updateIPadStandaloneMode() {
   const isStandalone = isStandaloneApp()
@@ -1294,34 +1291,12 @@ function createId() {
   return crypto.randomUUID()
 }
 
-function createDefaultProfileStore(): ProfileStore {
-  const profile = { id: createId(), name: '', avatarId: DEFAULT_AVATAR_ID }
-  return { profiles: [profile], activeProfileId: profile.id, lastUsedProfileIds: [profile.id] }
-}
-
 function loadProfileStore(): ProfileStore {
-  try {
-    const storedProfiles = localStorage.getItem(PROFILE_STORAGE_KEY) ?? localStorage.getItem(PREVIOUS_PROFILE_STORAGE_KEY)
-    if (storedProfiles && !localStorage.getItem(PROFILE_STORAGE_KEY)) localStorage.setItem(PROFILE_STORAGE_KEY, storedProfiles)
-    const parsed = JSON.parse(storedProfiles ?? '') as Partial<ProfileStore>
-    const validAvatarIds = new Set(avatarOptions.map((avatar) => avatar.id))
-    const profiles = Array.isArray(parsed.profiles)
-      ? parsed.profiles.filter((profile): profile is StoredProfile => Boolean(profile && typeof profile.id === 'string' && typeof profile.name === 'string'))
-        .map((profile) => ({ ...profile, avatarId: profile.avatarId && validAvatarIds.has(profile.avatarId) ? profile.avatarId : DEFAULT_AVATAR_ID }))
-      : []
-    if (!profiles.length) return createDefaultProfileStore()
-    const activeProfileId = profiles.some((profile) => profile.id === parsed.activeProfileId) ? parsed.activeProfileId! : profiles[0]!.id
-    const lastUsedProfileIds = Array.isArray(parsed.lastUsedProfileIds)
-      ? parsed.lastUsedProfileIds.filter((id): id is string => typeof id === 'string' && profiles.some((profile) => profile.id === id))
-      : []
-    return { profiles, activeProfileId, lastUsedProfileIds: lastUsedProfileIds.length ? lastUsedProfileIds : [activeProfileId] }
-  } catch {
-    return createDefaultProfileStore()
-  }
+  return readLocalProfileStore(localStorage, new Set(avatarOptions.map((avatar) => avatar.id)), DEFAULT_AVATAR_ID, createId)
 }
 
 function saveProfileStore() {
-  localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profileStore))
+  saveLocalProfileStore(localStorage, profileStore)
 }
 
 function activeProfile() {
@@ -1442,14 +1417,6 @@ function openOnlineAvatarPicker() {
   activeOnlineModal = 'guest-avatar'
   renderModeMenu()
   scheduleAvatarAvailabilityRefresh(0)
-}
-
-function persistOnlineIdentity(identity: { name: string; avatarId: string }) {
-  const profile = activeProfile()
-  profile.name = identity.name
-  profile.avatarId = identity.avatarId
-  syncSetupPlayers(profile)
-  try { saveProfileStore() } catch { /* The active profile still works for this session. */ }
 }
 
 function rememberOnlineRoom(group: OnlineGroup | null) {
@@ -1709,7 +1676,7 @@ async function leaveCurrentOnlineGroup() {
 
 async function syncRemoteProfile() {
   const user = currentUser()
-  if (!user || !onlineAvailable()) return
+  if (!user || user.is_anonymous || !onlineAvailable()) return
   const profile = activeProfile()
   await saveRemoteProfile(user, profile.name, profile.avatarId)
 }
@@ -1724,7 +1691,9 @@ async function trySyncRemoteProfile() {
 
 async function restoreRemoteProfile(createIfMissing = false) {
   const user = currentUser()
-  if (!user || !onlineAvailable()) return
+  // Guest sessions are transport identities, not personal cloud accounts.
+  // Local profile changes must never be replaced by an old guest row.
+  if (!user || user.is_anonymous || !onlineAvailable()) return
   const remoteProfile = await loadRemoteProfile(user.id)
   if (currentUser()?.id !== user.id) return
   if (remoteProfile) {
@@ -3746,16 +3715,12 @@ async function submitOnlineGroupAction(mode: 'create' | 'join', inviteCode = '',
             return
           } else throw error
         }
-        persistOnlineIdentity({ name: identity.name, avatarId: identity.avatarId })
-        await trySyncRemoteProfile()
       } else {
         throw new Error('Die Partie läuft bereits und hat keine freien Spieler.')
       }
     } else {
       if (!identity.avatarId) throw new Error('Bitte wähle ein Profilbild aus.')
       group = await createOnlineGroup(user, identity.name, identity.avatarId, game === 'klatschen' ? 'klatschen' : 'blobfahrer')
-      persistOnlineIdentity({ name: identity.name, avatarId: identity.avatarId })
-      await trySyncRemoteProfile()
     }
     if (!stillOnLobby()) {
       // Do not remove an existing member just because they closed a reconnect
@@ -4002,14 +3967,16 @@ function renderProfileEditor() {
 
   const isAurora = appTheme === 'aurora'
   const fixedProfileSave = isPrimary && isAurora
-  const authButton = `<button class="game-button profile-auth-button" type="button" data-auth-action="${hasPermanentAccount() ? 'logout' : 'login'}">${hasPermanentAccount() ? 'Logout' : 'Login'}</button>`
+  const accountRow = hasPermanentAccount()
+    ? `<div class="profile-auth-row"><button class="game-button profile-auth-button" type="button" data-auth-action="logout">Logout</button></div>`
+    : ''
   const profilePreview = `<div class="profile-preview" data-profile-preview style="--avatar-ring:${avatarColor(selectedAvatarId)}">${avatarVisualMarkup(selectedAvatarId)}</div>`
   const nameFields = `<label class="profile-name-label" for="profile-name">Spielername</label>
     <input class="profile-name-input" id="profile-name" name="profile-name" value="${escapeHtml(draftProfile.name)}" maxlength="24" autocomplete="nickname" placeholder="Spielername eingeben">`
   const skinName = avatarOptions.find((avatar) => avatar.id === visibleAvatarId(selectedAvatarId))?.label ?? 'Classic'
   setupShell(`${isPrimary ? '<div class="primary-profile-frame">' : ''}<form class="setup-panel profile-editor-panel${isPrimary ? ' primary-profile-editor-panel shared-main-panel' : ''}" data-profile-form>
     ${fixedProfileSave ? '<div class="aurora-profile-scroll-content">' : ''}
-    <div class="profile-auth-row">${isAurora ? '<span class="aurora-profile-account">Konto</span>' : ''}${authButton}</div>
+    ${accountRow}
     ${isPrimary ? '' : `<p class="eyebrow">${isNew ? 'Neues Spielerprofil' : 'Spielerprofil'}</p>
     <h2>${isNew ? 'Profil anlegen' : 'Profil bearbeiten'}</h2>`}
     ${isAurora ? `<div class="aurora-profile-identity">
@@ -4046,11 +4013,6 @@ function renderProfileEditor() {
         authNotice = ''
         renderProfileEditor()
       })
-    } else {
-      console.log('[Auth] login button clicked')
-      authModal = 'login'
-      authNotice = ''
-      renderProfileEditor()
     }
   })
   app.querySelectorAll<HTMLButtonElement>('[data-avatar-id]').forEach((button) => button.addEventListener('click', () => {

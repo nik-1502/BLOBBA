@@ -5,71 +5,71 @@ import { runInNewContext } from 'node:vm'
 import { loadInitialTheme, saveWebAppTheme, WEB_APP_THEME_KEY } from '../src/themePreference.ts'
 
 const stored = new Map()
+const mockStorage = {
+  getItem: (key) => stored.get(key) ?? null,
+  setItem: (key, value) => stored.set(key, value),
+}
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
-  value: {
-    getItem: (key) => stored.get(key) ?? null,
-    setItem: (key, value) => stored.set(key, value),
-  },
+  value: mockStorage,
 })
 
-test('browser always starts green without changing the web app preference', () => {
-  stored.clear()
-  saveWebAppTheme('light', true)
-  assert.equal(loadInitialTheme(false), 'green')
-  saveWebAppTheme('neon', false)
-  assert.equal(stored.get(WEB_APP_THEME_KEY), 'light')
-  assert.equal(loadInitialTheme(true), 'neon')
-})
-
-test('web app starts green, then remembers each selected design', () => {
-  stored.clear()
-  assert.equal(loadInitialTheme(true), 'green')
-  for (const theme of ['neon', 'green', 'aurora']) {
-    saveWebAppTheme(theme, true)
-    assert.equal(stored.get(WEB_APP_THEME_KEY), theme)
-    assert.equal(loadInitialTheme(true), theme)
-  }
-  for (const retired of ['light', 'neon-new']) {
-    stored.set(WEB_APP_THEME_KEY, retired)
-    assert.equal(loadInitialTheme(true), 'neon')
-  }
-  stored.set(WEB_APP_THEME_KEY, 'unknown')
-  assert.equal(loadInitialTheme(true), 'green')
-})
-
-test('early page background agrees with the browser and web app defaults', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
-  assert.ok(script)
-  for (const [standalone, saved, expected] of [[false, 'light', 'green'], [true, null, 'green'], [true, 'light', 'light'], [true, 'neon-new', 'neon-new']]) {
-    const document = { documentElement: { dataset: {} }, querySelector: () => ({ content: '' }) }
-    runInNewContext(script, {
-      document,
-      window: { matchMedia: () => ({ matches: standalone }) },
-      navigator: {},
-      localStorage: { getItem: () => saved },
-    })
-    assert.equal(document.documentElement.dataset.themeChoice, expected)
-  }
-})
-
-test('Aurora is remembered for standalone without altering browser default', () => {
-  stored.clear()
-  saveWebAppTheme('aurora', true)
-  assert.equal(loadInitialTheme(true), 'aurora')
-  assert.equal(loadInitialTheme(false), 'green')
-  assert.equal(stored.get(WEB_APP_THEME_KEY), 'aurora')
-})
-
-test('Aurora starts with the correct safe-area color', () => {
-  const script = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+assert.ok(script)
+function earlyTheme(saved, standalone = false, blocked = false) {
   const meta = { content: '' }
-  const document = { documentElement: { dataset: {} }, querySelector: () => meta }
+  const doc = { documentElement: { dataset: {} }, querySelector: () => meta }
   runInNewContext(script, {
-    document, navigator: {}, window: { matchMedia: () => ({ matches: true }) },
-    localStorage: { getItem: () => 'aurora' },
+    document: doc,
+    navigator: {},
+    window: { matchMedia: () => ({ matches: standalone }) },
+    localStorage: { getItem: () => { if (blocked) throw Error('Storage unavailable'); return saved } },
   })
-  assert.equal(document.documentElement.dataset.themeChoice, 'aurora')
-  assert.equal(meta.content, '#101d2d')
+  return { choice: doc.documentElement.dataset.themeChoice, color: meta.content }
+}
+
+test('fresh browser and installed web app open Aurora without storing a fake selection', () => {
+  stored.clear()
+  assert.equal(loadInitialTheme(), 'aurora')
+  assert.equal(stored.has(WEB_APP_THEME_KEY), false)
+  assert.deepEqual(earlyTheme(null, false), { choice: 'aurora', color: '#101d2d' })
+  assert.deepEqual(earlyTheme(null, true), { choice: 'aurora', color: '#101d2d' })
+})
+
+test('all supported themes are remembered on the next launch', () => {
+  stored.clear()
+  for (const theme of ['green', 'neon', 'aurora']) {
+    saveWebAppTheme(theme)
+    assert.equal(stored.get(WEB_APP_THEME_KEY), theme)
+    assert.equal(loadInitialTheme(), theme)
+    for (const standalone of [true, false]) assert.equal(earlyTheme(theme, standalone).choice, theme)
+  }
+})
+
+test('existing green is respected; retired themes normalize to dark and unknown values default Aurora', () => {
+  for (const [saved, expected] of [['green', 'green'], ['light', 'neon'], ['neon-new', 'neon'], ['unknown', 'aurora']]) {
+    stored.set(WEB_APP_THEME_KEY, saved)
+    assert.equal(loadInitialTheme(), expected)
+    for (const standalone of [false, true]) assert.equal(earlyTheme(saved, standalone).choice, expected)
+  }
+})
+
+test('unavailable storage falls back to Aurora; changing the theme does not throw', () => {
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => { throw Error('Storage unavailable') },
+    setItem: () => { throw Error('Storage unavailable') },
+  } })
+  try {
+    assert.equal(loadInitialTheme(), 'aurora')
+    assert.doesNotThrow(() => saveWebAppTheme('green'))
+    assert.deepEqual(earlyTheme(null, false, true), { choice: 'aurora', color: '#101d2d' })
+  } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: mockStorage }) }
+})
+
+test('installed app splash matches Aurora safe-area color', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8'))
+  assert.equal(manifest.theme_color, '#101d2d')
+  assert.equal(manifest.background_color, '#101d2d')
+  assert.match(html, /name="theme-color" content="#101d2d"/)
 })
