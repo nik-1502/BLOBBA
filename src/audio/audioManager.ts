@@ -1,6 +1,6 @@
 // Studio effects are original rendered samples. The previous sound design
 // remains recoverable from the release documented in assets/audio/studio/README.md.
-import { cueVariation, inferControlSound, resolveSoundAsset } from './soundPolicy.ts'
+import { cueVariation, inferControlSound } from './soundPolicy.ts'
 
 const soundFiles = import.meta.glob<string>('../assets/audio/studio/*.mp3', {
   eager: true, import: 'default', query: '?url',
@@ -48,7 +48,7 @@ function clampVolume(value: number) {
 }
 
 function soundUrl(name: string) {
-  return soundFiles[`../assets/audio/studio/${resolveSoundAsset(name)}.mp3`]
+  return soundFiles[`../assets/audio/studio/${name}.mp3`]
 }
 
 let sessionReleaseTimer: number | undefined
@@ -92,8 +92,7 @@ function createContext() {
   return context
 }
 
-function cacheSample(ctx: AudioContext, cue: string): Promise<AudioBuffer | null> {
-  const name = resolveSoundAsset(cue)
+function cacheSample(ctx: AudioContext, name: string): Promise<AudioBuffer | null> {
   const cached = buffers.get(name)
   if (cached) return Promise.resolve(cached)
   const pending = loading.get(name)
@@ -239,19 +238,16 @@ function playBuffer(name: SoundName, sample: AudioBuffer) {
     cueGain.disconnect()
     releaseEffectsSessionWhenIdle()
   }, { once: true })
-  const resultOffset = name === 'answer-correct' || name === 'answer-wrong' ? .13 : 0
-  source.start(context.currentTime + resultOffset + (isAppleMobile ? .025 : 0))
+  source.start(context.currentTime + (isAppleMobile ? .025 : 0))
 }
 
 export function playSound(name: SoundName) {
   if (!enabled || volume === 0 || document.hidden) return
   if (clickDispatchActive) soundPlayedForClick = true
-  // Use the short authentic card turn followed by the restored result cue.
-  if (name === 'answer-correct' || name === 'answer-wrong') playSound('pyramid-card-reveal')
   stopSound(name)
   cancelSessionRelease()
   configureEffectsSession()
-  const sample = buffers.get(resolveSoundAsset(name))
+  const sample = buffers.get(name)
   if (context?.state === 'running' && sample) {
     playBuffer(name, sample)
     return

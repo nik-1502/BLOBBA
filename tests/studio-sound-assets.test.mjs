@@ -2,17 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { resolveSoundAsset } from '../src/audio/soundPolicy.ts'
 
 const directory = new URL('../src/assets/audio/', import.meta.url)
 const studio = new URL('studio/', directory)
-test('Every semantic cue resolves to the restored Studio II samples', () => {
+test('Every semantic cue has a unique Studio II style sound file', () => {
   const manager = readFileSync(new URL('../src/audio/audioManager.ts', import.meta.url), 'utf8')
   const declaration = manager.match(/export type SoundName =([\s\S]+?)export type ActionSoundCategory/)?.[1]
   assert(declaration)
   const cueNames = [...declaration.matchAll(/'([^']+)'/g)].map(match => match[1]).sort()
   const files = readdirSync(studio).filter(name => name.endsWith('.mp3')).sort()
-  assert.deepEqual(files, [...new Set(cueNames.map(name => resolveSoundAsset(name) + '.mp3'))].sort())
+  assert.deepEqual(files, cueNames.map(name => name + '.mp3'))
   const hashes = files.map(name => {
     const data = readFileSync(new URL(name, studio))
     assert.ok(data.length > 3000 && data.length < 50000, name)

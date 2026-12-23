@@ -1,18 +1,20 @@
-# Restored Studio II palette
+# Studio II — new, cohesive action cues
 
-All 20 recordings are byte-identical to the sound release at
-`169b045d7f4022abd0fe139d3ec2f1ccba4af5da`, which Niklas preferred over the
-subsequent sound experiments. The approved card-circle deal remains unchanged.
-The later semantic cue routing is retained, but it reuses these familiar
-recordings by meaning instead of introducing additional synthesized clips.
+The 17 unchanged original Studio II samples are the reference, not substitutes
+for newly designed actions. Unique new UI cues are rendered with the same
+resonators, palette, spatial effects and mastering chain as the preferred
+release. The new card draw uses a single softened pass of the familiar card recording,
+without extra synthetic bass or a second contact. The two Busfahrer answer
+effects combine physical card texture with their own result motif.
 
-The 16 rejected Studio III samples and all previous designs remain recoverable
-from Git; they are not included in the live application.
-- Original release: `8e6687829d80f92e52c4c6dedd7d8572b3db9d75`
-- Studio I: `cf947089f80e96ac347cb7421b460e9e13b7eb86`
-- Rejected Studio III: `e4a1a52ac39a4775e475b6b5e1ea27c6e8fd8cf2`
+Use `python scripts/generate-studio-sounds.py` to recreate the original 20,
+then `python scripts/generate-studio-extensions.py` to render the 19 new or reworked cues.
+The approved card-circle deal remains byte-for-byte unchanged.
 
-The iPhone now intentionally respects the Ring/Silent switch. AudioSession
-uses Ambient Web Audio only, with no HTML media player on iOS, to avoid
-advertising the game as a music player. Volume and mute preferences are
-unchanged. Audio pauses when the app is backgrounded.
+The iPhone respects the Ring/Silent switch, with Ambient Web Audio only and
+no HTML media player on iOS. The existing volume and mute controls remain.
+Sound restore points:
+- Original: `8e6687829d80f92e52c4c6dedd7d8572b3db9d75`.
+- Studio II: `169b045d7f4022abd0fe139d3ec2f1ccba4af5da`.
+- Rejected Studio III: `e4a1a52ac39a4775e475b6b5e1ea27c6e8fd8cf2`.
+- Restored Studio II with ambient audio: `e1ab1c9092687908a06328a02c82398385c31e0d`.
