@@ -216,7 +216,7 @@ function showBlobbenSettingsMenu() {
       const locked = current.phase === 'card' || current.detectiveReviewPending || current.usedCardsReviewPending
       const setupPlayers: SetupPlayer[] = draftPlayers.map((player) => ({ id: player.id, profileId: player.id, name: player.name, avatarId: avatarOptions.find((avatar) => avatar.src === player.avatar)?.id ?? null, avatar: player.avatar, avatarColor: player.avatarColor }))
       const editingPlayer = setupPlayers.find((player) => player.id === editingAvatarId)
-      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten">${appTheme === 'aurora' ? '<h2 class="aurora-editor-wordmark">BLOBBEN</h2>' : `<img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN">`}<div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler"><h2>Spieler</h2>${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined, reorderLockedId: currentId, sortable: appTheme === 'green' || appTheme === 'aurora' })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
+      content = `<div class="busfahrer-page player-selection-page player-selection-blobben blobben-player-editor" role="dialog" aria-modal="true" aria-label="Spieler bearbeiten">${appTheme === 'aurora' ? '<h2 class="aurora-editor-wordmark">BLOBBEN</h2>' : `<img class="blobben-player-editor-logo" src="${blobbenHeadingImage}" alt="BLOBBEN">`}<div class="setup-panel setup-game-panel"><section class="offline-panel" aria-label="Offline-Spieler">${renderLobbyHeading('Spieler', setupPlayers.length)}${renderPlayerTable(setupPlayers, { editable: true, canRemove: true, inGame: true, lockedPlayerId: locked ? currentId : undefined, reorderLockedId: currentId, sortable: appTheme === 'green' || appTheme === 'aurora' })}<button class="game-button setup-add-player" type="button" data-menu-add>+ Spieler</button>${locked ? '<p class="blobben-menu-hint">Die Person, die gerade dran ist, kann nach ihrem Zug entfernt werden.</p>' : ''}${error ? `<p class="blobben-menu-error" role="alert">${escapeHtml(error)}</p>` : ''}<div class="blobben-menu-actions blobben-menu-actions-pair"><button type="button" class="game-button" data-menu-view="menu">Zurück</button><button type="button" class="game-button primary" data-menu-save-players>Übernehmen</button></div></section></div>${editingPlayer ? renderPlayerAvatarEditorMarkup(editingPlayer) : ''}</div>`
     }
     backdrop.innerHTML = view === 'players' && !isOnline ? content : `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-settings-title">${content}</section>`
     const playerEditor = backdrop.querySelector<HTMLElement>('.blobben-player-editor')
@@ -1736,7 +1736,7 @@ function renderSettingsPlaceholder() {
     <div class="settings-divider" aria-hidden="true"></div>
     <section class="settings-audio-section" aria-labelledby="settings-audio-title">
       <h2 id="settings-audio-title">Audio</h2>
-      <div class="settings-control-row"><strong>Soundeffekte</strong><label class="sound-toggle"><input type="checkbox" data-sound-enabled ${sound.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
+      <div class="settings-control-row"><strong>Soundeffekte</strong><label class="sound-toggle"><input type="checkbox" aria-label="Soundeffekte" data-sound-enabled ${sound.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
       <label class="sound-volume-setting">
         <span class="settings-control-row"><span>Lautstärke</span><output data-sound-volume-output>${Math.round(sound.volume * 100)} %</output></span>
         <input type="range" min="0" max="100" step="1" value="${Math.round(sound.volume * 100)}" style="--aurora-volume:${Math.round(sound.volume * 100)}%" data-sound-volume ${sound.enabled ? '' : 'disabled'}>
@@ -1874,7 +1874,7 @@ function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER',
     ? '<div class="player-selection-bottom-spacer" aria-hidden="true"></div></div>'
     : ''
   app.innerHTML = `<main class="busfahrer-page setup-page ${pageClass}">${fixedPlayerBackground}${zoomLayerStart}<div class="busfahrer-shell setup-shell">
-    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? '<span></span>' : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
+    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? (pageClass.includes('primary-profile-page') ? `<h1 class="aurora-personal-heading">${title}</h1><span class="aurora-legacy-heading-space"></span>` : '<span></span>') : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
     ${isGreenBlobbenSelection ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : isGreenGameSelection ? '<div class="klatschen-global-rule busfahrer-rule-spacer" aria-hidden="true">&nbsp;</div>' : ''}
     <section class="setup-stage"><div class="setup-stack">${useSharedStageTitle && !isGreenGameSelection ? `<h1 class="setup-title">${title}</h1>` : ''}${content}</div></section>
   </div>${zoomLayerEnd}</main>`
@@ -1897,7 +1897,7 @@ function renderModeMenu() {
     ${appTheme === 'green' ? '' : renderModeSwitch()}
     ${setupMode === 'offline' ? renderOfflineSetupContent() : renderOnlineSetupContent()}
   </div>`
-  setupShell(`${setupPanel}${renderOnlineModal()}${renderSetupUtilityModal()}`, '', gameTitle(), 'BLOBBA präsentiert', `player-selection-page ${gameLayoutClass}`, useSeparateSetupTitle)
+  setupShell(`${setupPanel}${renderOnlineModal()}${renderSetupUtilityModal()}`, '', gameTitle(), 'BLOBBA präsentiert', `player-selection-page ${gameLayoutClass}${appTheme === 'aurora' ? ' aurora-player-lobby' : ''}`, useSeparateSetupTitle)
   const renderedShell = app.querySelector<HTMLElement>('.player-selection-page .setup-shell')
   if (renderedShell && getKeyboardHeight() > 40) renderedShell.closest('.player-selection-page')?.classList.add('is-player-keyboard-open')
   const renderedPage = app.querySelector<HTMLElement>('.player-selection-page')
@@ -2224,9 +2224,14 @@ function renderModeSwitch() {
   </div>`
 }
 
+function renderLobbyHeading(title: string, count: number | null) {
+  if (appTheme !== 'aurora') return `<h2>${title}</h2>`
+  return `<div class="aurora-roster-heading"><h2>${title}</h2>${count === null ? '' : `<span class="aurora-roster-count" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m4 8v-2a6 6 0 0 0-3-5"/></svg><span data-aurora-roster-count>${count}</span></span>`}</div>`
+}
+
 function renderOfflineSetupContent() {
   return `<section class="offline-panel" aria-label="Offline-Spieler">
-    <h2>Spieler</h2>
+    ${renderLobbyHeading('Spieler', players.length)}
     ${renderPlayerTable(players, { editable: true, canRemove: true, sortable: appTheme === 'green' || appTheme === 'aurora' })}
     <button class="game-button setup-add-player" type="button" data-add-player>+ Spieler hinzufÃ¼gen</button>
     <button class="game-button primary setup-start-game" type="button" data-start-game>Spiel starten</button>
@@ -2240,7 +2245,7 @@ function renderOnlineSetupContent() {
   const canStart = groupMatches && onlineGroup.isHost && onlineGroup.players.length > 0
   const link = groupMatches ? inviteUrl(onlineGroup.inviteCode, activeGame) : ''
   return `<section class="online-panel" aria-label="Online-Gruppe">
-    <h2>Online-Gruppe</h2>
+    ${renderLobbyHeading('Online-Gruppe', groupMatches ? onlineGroup.players.length : null)}
     ${!isReady ? '<p class="setup-copy">Supabase ist noch nicht konfiguriert. Der Gastmodus bleibt offline spielbar.</p>' : ''}
     ${isReady && !isLoggedIn ? '<p class="setup-copy">Melde dich im Profil an, um Online-Gruppen zu nutzen.</p><button class="game-button primary" type="button" data-open-profile-login>Login</button>' : ''}
     ${isReady && isLoggedIn ? `<div class="online-actions">
@@ -2371,6 +2376,10 @@ function bindOfflineSetup() {
       finishNormalPlayerLayoutImmediately()
     }
     row?.remove()
+    if (appTheme === 'aurora') {
+      const count = app.querySelector<HTMLElement>('[data-aurora-roster-count]')
+      if (count) count.textContent = String(players.length)
+    }
     updatePersistentBottomSpacer()
     app.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((removeButton) => {
       removeButton.disabled = players.length === 1
@@ -3327,13 +3336,20 @@ function renderProfileEditor() {
   let selectedAvatarId = draftProfile.avatarId ?? DEFAULT_AVATAR_ID
   const backTarget = isPrimary ? '' : profileEditorContext.mode === 'edit-player' ? gameRoute('-offline') : gameRoute('-profile-picker')
 
+  const isAurora = appTheme === 'aurora'
+  const authButton = `<button class="game-button profile-auth-button" type="button" data-auth-action="${currentUser() ? 'logout' : 'login'}">${currentUser() ? 'Logout' : 'Login'}</button>`
+  const profilePreview = `<div class="profile-preview" data-profile-preview style="--avatar-ring:${avatarColor(selectedAvatarId)}">${avatarVisualMarkup(selectedAvatarId)}</div>`
+  const nameFields = `<label class="profile-name-label" for="profile-name">Spielername</label>
+    <input class="profile-name-input" id="profile-name" name="profile-name" value="${escapeHtml(draftProfile.name)}" maxlength="24" autocomplete="nickname" placeholder="Spielername eingeben">`
+  const skinName = avatarOptions.find((avatar) => avatar.id === visibleAvatarId(selectedAvatarId))?.label ?? 'Classic'
   setupShell(`${isPrimary ? '<div class="primary-profile-frame">' : ''}<form class="setup-panel profile-editor-panel${isPrimary ? ' primary-profile-editor-panel shared-main-panel' : ''}" data-profile-form>
-    <div class="profile-auth-row"><button class="game-button profile-auth-button" type="button" data-auth-action="${currentUser() ? 'logout' : 'login'}">${currentUser() ? 'Logout' : 'Login'}</button></div>
+    <div class="profile-auth-row">${isAurora ? '<span class="aurora-profile-account">Konto</span>' : ''}${authButton}</div>
     ${isPrimary ? '' : `<p class="eyebrow">${isNew ? 'Neues Spielerprofil' : 'Spielerprofil'}</p>
     <h2>${isNew ? 'Profil anlegen' : 'Profil bearbeiten'}</h2>`}
-    <div class="profile-preview" data-profile-preview style="--avatar-ring:${avatarColor(selectedAvatarId)}">${avatarVisualMarkup(selectedAvatarId)}</div>
-    <label class="profile-name-label" for="profile-name">Spielername</label>
-    <input class="profile-name-input" id="profile-name" name="profile-name" value="${escapeHtml(draftProfile.name)}" maxlength="24" autocomplete="nickname" placeholder="Spielername eingeben">
+    ${isAurora ? `<div class="aurora-profile-identity">
+      <div class="aurora-profile-character">${profilePreview}<span class="aurora-current-skin" data-profile-skin-name>${escapeHtml(skinName)}</span></div>
+      <div class="aurora-profile-details">${nameFields}</div>
+    </div>` : `${profilePreview}${nameFields}`}
     <fieldset class="avatar-fieldset"><legend>${appTheme === 'aurora' ? 'Octi-Sammlung · 20 Skins' : 'Profilbild'}</legend><div class="avatar-choice-grid">
       ${visibleAvatarOptions().map((avatar) => `<button class="avatar-choice ${visibleAvatarId(selectedAvatarId) === avatar.id ? 'is-selected' : ''}" type="button" data-avatar-id="${avatar.id}" aria-label="${avatar.label}" aria-pressed="${visibleAvatarId(selectedAvatarId) === avatar.id}"><span class="avatar-choice-visual" style="--avatar-ring:${avatar.color}">${avatarVisualMarkup(avatar.id)}</span>${appTheme === 'aurora' ? `<span class="aurora-skin-label">${avatar.label}</span>` : ''}</button>`).join('')}
     </div></fieldset>
@@ -3379,6 +3395,8 @@ function renderProfileEditor() {
     })
     preview.style.setProperty('--avatar-ring', avatarColor(selectedAvatarId))
     preview.innerHTML = avatarVisualMarkup(selectedAvatarId)
+    const skinLabel = app.querySelector<HTMLElement>('[data-profile-skin-name]')
+    if (skinLabel) skinLabel.textContent = avatarOptions.find((avatar) => avatar.id === visibleAvatarId(selectedAvatarId))?.label ?? 'Classic'
   }))
   app.querySelector<HTMLFormElement>('[data-profile-form]')!.addEventListener('submit', (event) => {
     event.preventDefault()

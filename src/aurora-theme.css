@@ -1,3 +1,4 @@
+.aurora-personal-heading {display:none;}
 /*
  * AURORA — a midnight arcade, with satin glass, ice-blue light and warm metal.
  * All selectors are gated by the theme choice. Game layout/logic stays shared.
@@ -991,4 +992,701 @@ html[data-theme-choice='aurora'][data-theme='neon'] #app > :is(.home-page,.busfa
 html[data-theme-choice='aurora'][data-theme='neon'] .klatschen-effect-slot:is(.effect-nose,.effect-thumb,.effect-double,.effect-reverse) .klatschen-effect-placeholder .aurora-card-icon {
   filter:grayscale(.4) saturate(.8) brightness(.78);
   opacity:.86;
+}
+
+/* Player lobby: a single, light visual hierarchy rather than nested boxes.
+   The original backdrop, callbacks, modal controls and edit/drag mechanics
+   remain shared. Only Aurora's player-selection UI uses these rules. */
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby {
+  --lobby-accent:#a3f4dc;
+  --lobby-cta:linear-gradient(115deg,#c8ffec,#82dcdd);
+  --lobby-avatar:clamp(50px,13.7vw,62px);
+  --lobby-row-gap:clamp(8px,2.2vw,14px);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby.player-selection-blobben {
+  --lobby-accent:#f9d6a2;
+  --lobby-cta:linear-gradient(120deg,#ffe9bf,#e7b77d);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-stack {
+  width:min(556px,100%);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-game-panel,
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby.is-content-expanded .setup-game-panel {
+  position:relative;
+  inset:auto;
+  width:100%;
+  height:auto;
+  min-height:0;
+  margin:clamp(24px,4dvh,42px) auto 0;
+  padding:0 clamp(4px,2vw,12px) 18px;
+  overflow:visible;
+  gap:clamp(18px,3dvh,26px);
+  align-content:start;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby.player-selection-busfahrer .setup-game-panel {
+  margin-top:clamp(62px,9dvh,88px);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby :is(.offline-panel,.online-panel) {
+  overflow:visible;
+  max-height:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-mode-switch {
+  padding:5px;
+  gap:5px;
+  background:#0b1c2b9c;
+  border:1px solid #799eac3b;
+  border-radius:18px;
+  box-shadow:inset 0 2px 6px #050c164d;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-mode-switch .game-button {
+  min-height:44px;
+  padding:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  border:1px solid transparent;
+  border-radius:13px;
+  background:transparent;
+  box-shadow:none;
+  color:#aec2d0;
+  font-size:clamp(.91rem,3.8vw,1.05rem);
+  font-weight:750;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-mode-switch .game-button::before {
+  content:"";
+  display:block;
+  width:16px;
+  height:16px;
+  flex:0 0 16px;
+  background:currentColor;
+  mask:center/contain no-repeat var(--lobby-mode-icon);
+  -webkit-mask:center/contain no-repeat var(--lobby-mode-icon);
+}
+html[data-theme-choice='aurora'] .aurora-player-lobby .setup-mode-switch [data-setup-mode='offline'] {
+  --lobby-mode-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m4 9v-2a6 6 0 0 0-3-5'/%3E%3C/svg%3E");
+}
+html[data-theme-choice='aurora'] .aurora-player-lobby .setup-mode-switch [data-setup-mode='online'] {
+  --lobby-mode-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18'/%3E%3C/svg%3E");
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-mode-switch .game-button.is-active {
+  color:var(--lobby-accent);
+  background:linear-gradient(160deg,#2c4b5c,#203645);
+  border-color:color-mix(in srgb,var(--lobby-accent) 46%,transparent);
+  box-shadow:0 3px 9px #080f1c59,inset 0 1px #ffffff18;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .aurora-roster-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 12px;
+  padding-inline:2px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .aurora-roster-heading h2 {
+  margin:0;
+  font-size:clamp(1.34rem,5.2vw,1.85rem);
+  font-weight:800;
+  letter-spacing:-.04em;
+  line-height:1.15;
+  text-align:left;
+}
+html[data-theme-choice='aurora'] .aurora-roster-count {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  padding:6px 10px;
+  border-radius:999px;
+  color:var(--lobby-accent,var(--aurora-accent));
+  background:#a5e5d711;
+  border:1px solid #a5e5d72d;
+  font-weight:750;
+  font-size:.86rem;
+  font-variant-numeric:tabular-nums;
+}
+html[data-theme-choice='aurora'] .aurora-roster-count svg {width:17px;height:17px;}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page :is(.offline-panel,.online-panel) .player-table {
+  display:grid;
+  gap:9px;
+  margin:0 0 12px;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  overflow:visible;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row] {
+  --row-avatar:var(--lobby-avatar,54px);
+  grid-template-columns:var(--row-avatar) minmax(0,1fr) 44px;
+  min-height:calc(var(--row-avatar) + 18px);
+  padding:9px 10px;
+  gap:var(--lobby-row-gap,10px);
+  background:linear-gradient(130deg,#253f50d9,#172c3ce6);
+  border:1px solid #8eb6bf38;
+  border-radius:18px;
+  box-shadow:0 5px 12px #06132138,inset 0 1px #cbeded0f;
+  transition:border-color 150ms,background 150ms,box-shadow 150ms;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row]:not(:has(.player-remove)) {
+  grid-template-columns:var(--row-avatar) minmax(0,1fr);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row]:is(:focus-within,:hover) {
+  border-color:color-mix(in srgb,var(--lobby-accent,var(--aurora-accent)) 52%,transparent);
+  background:linear-gradient(130deg,#304c5d,#1b3142);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row].is-player-dragging {
+  border-color:var(--lobby-accent,var(--aurora-accent));
+  box-shadow:0 12px 26px #050d19a8,0 0 0 2px #a5ffe84d;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row] :is(.player-avatar-trigger,.player-avatar) {
+  width:var(--row-avatar);
+  height:var(--row-avatar);
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  box-shadow:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row] .player-avatar-trigger {
+  position:relative;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-avatar-trigger::after {
+  content:"";
+  position:absolute;
+  right:-2px;
+  bottom:-2px;
+  width:18px;
+  height:18px;
+  border:1px solid #88b2bb85;
+  border-radius:7px;
+  background:#1b3243 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f8dca8' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m5 19 4-1 10-10-3-3L6 15zM13 8l3 3'/%3E%3C/svg%3E") center/12px no-repeat;
+  pointer-events:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-name-with-handle {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:2px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table :is(.player-entry-input,.player-entry-trigger) {
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:10px 1px;
+  border:0;
+  border-bottom:1px solid transparent;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  outline:none;
+  color:var(--aurora-text);
+  font-size:clamp(1rem,4vw,1.12rem);
+  font-weight:750;
+  text-align:left;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table :is(.player-entry-input,.player-entry-trigger):focus {
+  border-bottom-color:var(--lobby-accent,var(--aurora-accent));
+  box-shadow:none;
+  outline:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-reorder-handle {
+  position:relative;
+  inset:auto;
+  transform:none;
+  width:44px;
+  height:44px;
+  flex:0 0 44px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:#93b4c3;
+  box-shadow:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-reorder-handle.is-player-held {transform:scale(1.06);}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-reorder-dots {width:14px;height:19px;}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-remove {
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  padding:12px;
+  border:1px solid transparent;
+  border-radius:11px;
+  background:transparent;
+  box-shadow:none;
+  color:#eb9eae;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-remove:hover:not(:disabled) {
+  background:#7e364d55;
+  border-color:#eaa4af62;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table .player-remove:disabled {opacity:.25;}
+html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .setup-add-player {
+  min-height:48px;
+  margin:1px 0 14px;
+  font-size:1rem;
+  font-weight:750;
+  border:1px dashed #88bac48c;
+  border-radius:16px;
+  background:#132a3c55;
+  box-shadow:none;
+  color:var(--aurora-text);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-start-game {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:56px;
+  margin-top:2px;
+  padding:12px 42px;
+  border-radius:17px;
+  border:1px solid color-mix(in srgb,var(--lobby-accent) 85%,white);
+  background:var(--lobby-cta);
+  color:#142735;
+  font-size:1.08rem;
+  font-weight:850;
+  box-shadow:0 8px 18px #09172492,inset 0 1px #ffffff82;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-start-game:not(:disabled)::after {
+  content:"";
+  position:absolute;
+  right:18px;
+  width:12px;
+  height:14px;
+  clip-path:polygon(0 0,100% 50%,0 100%);
+  border-radius:1px;
+  background:currentColor;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .online-panel .setup-copy {
+  margin:0 0 13px;
+  padding:10px 0;
+  color:var(--aurora-muted);
+  font-size:.94rem;
+  text-align:left;
+  line-height:1.5;
+}
+@media (max-width:380px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-game-panel {
+    padding-inline:0;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row] {
+    padding:8px 6px;
+    gap:6px;
+  }
+}
+@media (orientation:landscape) and (max-height:620px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby .setup-game-panel {
+    margin-top:18px;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .aurora-player-lobby.player-selection-busfahrer .setup-game-panel {margin-top:54px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .player-selection-page .player-table > .player-row[data-player-row] {transition:none;}
+}
+/* Override the shared game-button paint only for these three lobby roles. */
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page.aurora-player-lobby .setup-mode-switch .game-button.is-inactive {
+  color:var(--aurora-muted);
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page.aurora-player-lobby .setup-mode-switch .game-button.is-active {
+  color:var(--lobby-accent);
+  background:linear-gradient(160deg,#2c4b5c,#203645);
+  border-color:color-mix(in srgb,var(--lobby-accent) 46%,transparent);
+  box-shadow:0 3px 9px #080f1c59,inset 0 1px #ffffff18;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page.player-selection-page .offline-panel .setup-add-player {
+  background:#132a3c55;
+  border:1px dashed #88bac48c;
+  box-shadow:none;
+  color:var(--aurora-text);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page.aurora-player-lobby .game-button.primary.setup-start-game {
+  background:var(--lobby-cta);
+  border-color:color-mix(in srgb,var(--lobby-accent) 85%,white);
+  color:#142735;
+  box-shadow:0 8px 18px #09172492,inset 0 1px #ffffff82;
+}
+
+/* Lobby-inspired personal screens. Independent, compact surfaces allow the
+   original Aurora background to breathe; the saved controls remain native. */
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .setup-stack {
+  width:min(556px,100%);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {
+  top:clamp(54px,8dvh,75px);
+  height:calc(100% - clamp(54px,8dvh,75px));
+  padding:0 clamp(4px,2vw,12px) max(16px,env(safe-area-inset-bottom,0px));
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#81c9c7 transparent;
+  touch-action:pan-y;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-settings-panel {
+  display:flex;
+  gap:20px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-language,
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-audio-section,
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-identity {
+  padding:14px;
+  background:linear-gradient(130deg,#253f50d9,#172c3ce6);
+  border:1px solid #8eb6bf38;
+  border-radius:18px;
+  box-shadow:0 5px 12px #06132138,inset 0 1px #cbeded0f;
+  flex-shrink:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-language {
+  min-height:72px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-language select {
+  min-height:44px;
+  border-radius:12px;
+  padding:8px 12px;
+  font-weight:700;
+  box-shadow:none;
+  border-color:#8eb6bf60;
+  background:#132a3c;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-group {
+  gap:9px;
+  flex-shrink:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page :is(.theme-settings-group legend,.settings-audio-section h2) {
+  font:800 clamp(1.2rem,4.7vw,1.55rem)/1.2 Inter,system-ui,sans-serif;
+  letter-spacing:-.035em;
+  color:var(--aurora-text);
+  margin:0 0 10px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option {
+  min-height:67px;
+  padding:10px 14px;
+  gap:12px;
+  border-color:#8eb6bf38;
+  border-radius:18px;
+  background:linear-gradient(130deg,#253f50d9,#172c3ce6);
+  box-shadow:0 5px 12px #06132138,inset 0 1px #cbeded0f;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option::before {
+  order:-1;
+  width:67px;
+  height:42px;
+  margin:0;
+  border-radius:10px;
+  box-shadow:inset 0 1px #ffffff42,0 3px 8px #0004;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option input {
+  order:2;
+  margin-left:auto;
+  width:23px;
+  height:23px;
+  border-color:#9bbdc9;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option input:checked {
+  border-color:#a6f5df;
+  background:#a6f5df url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23142735' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center/17px no-repeat;
+  box-shadow:0 0 0 4px #8cf6df15;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option:has(input:checked) {
+  border-color:#a6f5df;
+  background:linear-gradient(130deg,#34565ad9,#203b4ce6);
+  box-shadow:0 5px 12px #06132138;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option::after {display:none;}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-divider {display:none;}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-audio-section {
+  gap:12px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-audio-section h2 {margin-bottom:0;}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting {
+  padding-top:12px;
+  border-top:1px solid #8eb6bf38;
+  gap:7px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting output {
+  border:0;
+  background:#a5e5d711;
+  color:#b6ffeb;
+  border-radius:999px;
+  font-size:.88rem;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting input[type=range] {
+  min-height:32px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page.profile-page .profile-editor-panel {
+  text-align:left;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel > .profile-auth-row {
+  position:static;
+  inset:auto;
+  margin:0 0 12px;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-account {
+  font-weight:750;
+  font-size:.92rem;
+  color:var(--aurora-muted);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .profile-auth-button {
+  min-height:44px;
+  padding:8px 20px;
+  background:#132a3c75;
+  box-shadow:none;
+  border-color:#88bac46b;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-identity {
+  display:grid;
+  grid-template-columns:clamp(90px,28vw,126px) minmax(0,1fr);
+  align-items:center;
+  gap:14px;
+  margin-bottom:22px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-character {
+  display:grid;
+  align-items:center;
+  justify-items:center;
+  gap:5px;
+  min-width:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-identity .profile-preview {
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  margin:0;
+  transform:none;
+  filter:drop-shadow(0 6px 12px #72ede530);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .aurora-current-skin {
+  color:var(--aurora-gold);
+  font-size:.85rem;
+  font-weight:800;
+  text-align:center;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-details .profile-name-label {
+  margin-bottom:5px;
+  font-size:.84rem;
+  font-weight:700;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-details .profile-name-input {
+  margin:0;
+  padding:8px 2px;
+  min-height:44px;
+  background:transparent;
+  border:0;
+  border-bottom:1px solid #8eb6bf82;
+  border-radius:0;
+  box-shadow:none;
+  font-size:clamp(1rem,4.6vw,1.25rem);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-details .profile-name-input:focus {
+  border-bottom-color:var(--aurora-accent);
+  box-shadow:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page .profile-editor-panel .avatar-fieldset legend {
+  margin-bottom:13px;
+  font:800 clamp(1.12rem,4.6vw,1.4rem)/1.2 Inter,system-ui,sans-serif;
+  letter-spacing:-.035em;
+  color:var(--aurora-text);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page .profile-editor-panel .avatar-choice {
+  position:relative;
+  min-height:76px;
+  padding:6px 3px 8px;
+  background:linear-gradient(130deg,#253f50d9,#172c3ce6);
+  border:1px solid #8eb6bf38;
+  box-shadow:0 3px 8px #06132132;
+  transition:border-color 150ms,background 150ms,scale 150ms;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page .profile-editor-panel .avatar-choice.is-selected {
+  background:linear-gradient(130deg,#34565ad9,#203b4ce6);
+  border-color:#a6f5df;
+  box-shadow:0 0 0 1px #a6f5df40;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .avatar-choice.is-selected::after {
+  content:"";
+  position:absolute;
+  right:4px;
+  top:4px;
+  width:17px;
+  height:17px;
+  border-radius:50%;
+  background:#a6f5df url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23142735' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center/12px no-repeat;
+  pointer-events:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .avatar-choice:active {scale:.96;}
+html[data-theme-choice='aurora'][data-theme='neon'] .busfahrer-page .profile-editor-panel .profile-save-button {
+  min-height:56px;
+  border-radius:17px;
+  background:linear-gradient(115deg,#c8ffec,#82dcdd);
+  border-color:#c8ffec;
+  color:#142735;
+  font-weight:850;
+  box-shadow:0 8px 18px #09172492,inset 0 1px #ffffff82;
+}
+@media (max-width:380px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {padding-inline:0;}
+  html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .aurora-profile-identity {gap:10px;padding:12px;}
+  html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option::before {width:52px;}
+}
+@media (orientation:landscape) and (max-height:620px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {
+    overflow:auto !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .profile-editor-panel .avatar-choice {transition:none;}
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-group legend {
+  text-align:left;
+  padding-inline:2px;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel {
+  scrollbar-color:#81a9af70 transparent;
+}
+
+/* Personal pages use a proper navigation bar, not the arcade wordmark.
+   The original shared title/back markup is retained so switching modes
+   instantly restores each other theme's exact heading and back button. */
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout {
+  --aurora-personal-nav-height:62px;
+  --aurora-personal-gutter:clamp(4px,2vw,12px);
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header {
+  width:min(556px,100%);
+  height:var(--aurora-personal-nav-height);
+  min-height:var(--aurora-personal-nav-height);
+  margin:0 auto;
+  padding-inline:var(--aurora-personal-gutter);
+  grid-template-columns:44px minmax(0,1fr) 44px;
+  gap:14px;
+  border-bottom:1px solid #9bbdca35;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back {
+  display:grid;
+  place-items:center;
+  width:44px;
+  min-width:44px;
+  max-width:44px;
+  height:44px;
+  min-height:44px;
+  max-height:44px;
+  padding:0;
+  border-radius:14px;
+  color:var(--aurora-gold);
+  font-size:0;
+  background:linear-gradient(130deg,#253f50d9,#172c3ce6);
+  border:1px solid #8eb6bf65;
+  box-shadow:0 3px 8px #06132138;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back::before {
+  content:"";
+  display:block;
+  width:22px;
+  height:22px;
+  background:currentColor;
+  mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 5-7 7 7 7'/%3E%3C/svg%3E");
+  -webkit-mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 5-7 7 7 7'/%3E%3C/svg%3E");
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout :is(.setup-title,.aurora-legacy-heading-space) {
+  display:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .aurora-personal-heading {
+  display:block;
+  grid-column:2 / -1;
+  grid-row:1;
+  position:static;
+  margin:0;
+  padding:0;
+  text-align:left;
+  font-family:Inter,system-ui,-apple-system,sans-serif !important;
+  font-size:clamp(1.38rem,6.1vw,1.9rem) !important;
+  font-weight:800 !important;
+  line-height:1.15;
+  letter-spacing:-.043em;
+  color:var(--aurora-text) !important;
+  -webkit-text-fill-color:currentColor;
+  text-shadow:none;
+  transform:none;
+  white-space:nowrap;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header > span:last-child {
+  display:none;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {
+  top:20px;
+  height:calc(100% - 20px);
+}
+@media (max-width:380px) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout {--aurora-personal-gutter:0px;}
+}
+@media (orientation:landscape) {
+  html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {
+    position:relative;
+    top:auto;
+    height:auto;
+    margin-top:20px;
+  }
+}
+
+/* Center the icon independently of the button's accessible text. The text
+   occupies a zero-size line box and must not affect centering. */
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back {
+  position:relative;
+  display:block;
+  line-height:0;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back::before {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  /* Symmetric icon box around the actual chevron, not merely its SVG viewBox. */
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15.5 5-7 7 7 7'/%3E%3C/svg%3E");
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15.5 5-7 7 7 7'/%3E%3C/svg%3E");
+}
+/* Personal views share a balanced, centered title and gold motifs.
+   Both navigation bars retain their exact shared height and left button. */
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header {
+  gap:8px;
+  position:relative;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .aurora-personal-heading {
+  grid-column:2;
+  text-align:center;
+  font-size:clamp(1.3rem,5.6vw,1.8rem) !important;
+  letter-spacing:-.04em;
+}
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header::after {
+  content:"";
+  grid-column:3;
+  grid-row:1;
+  justify-self:center;
+  width:24px;
+  height:24px;
+  background:var(--aurora-gold);
+  opacity:.86;
+  mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.65' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2.5' fill='white'/%3E%3Ccircle cx='16' cy='12' r='2.5' fill='white'/%3E%3Ccircle cx='11' cy='18' r='2.5' fill='white'/%3E%3C/svg%3E");
+  -webkit-mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.65' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2.5' fill='white'/%3E%3Ccircle cx='16' cy='12' r='2.5' fill='white'/%3E%3Ccircle cx='11' cy='18' r='2.5' fill='white'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+
+html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page).shared-main-layout .busfahrer-header::after {
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='3.7'/%3E%3Cpath d='M4.5 21v-1.6a7.5 7.5 0 0 1 15 0V21z'/%3E%3C/svg%3E");
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='3.7'/%3E%3Cpath d='M4.5 21v-1.6a7.5 7.5 0 0 1 15 0V21z'/%3E%3C/svg%3E");
 }
