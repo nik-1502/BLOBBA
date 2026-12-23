@@ -76,7 +76,7 @@ function primary(scope: HTMLElement, list: HTMLElement[]): HTMLElement | undefin
     }
     if (scope.querySelector('.klatschen-draw-button:disabled,.klatschen-next-button:disabled:not([data-klatschen-action=wait]),#busfahrer-game .game-stage button:disabled')) return undefined
   }
-  return list.find(el => el.matches('[data-leave-cancel],[data-blobben-cancel],[data-resume-no]')) ?? list[0]
+  return list.find(el => el.matches('[data-leave-cancel],[data-blobben-cancel]')) ?? list[0]
 }
 
 /** The browser owns its toolbar. Request fullscreen only from a real remote

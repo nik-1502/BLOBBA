@@ -909,12 +909,7 @@
   html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions {grid-area: action; align-self: start; margin: 5px 0 0;}
   html[data-theme-choice][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions .game-button {height: 44px; min-height: 44px; font-size: 1rem;}
 
-  /* The resume prompt is mounted inside #app and must always overlay the
-     scrollable lobby, including when a browser restores a scrolled page. */
-  html[data-theme-choice='aurora'][data-theme='neon'] .blobben-resume-backdrop {
-    position: fixed; inset: 0; padding: var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
-    z-index: 21000;
-  }
+
 }
 
 /* A visible browser toolbar can reduce a nominally modern phone to just

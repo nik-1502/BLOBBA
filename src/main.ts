@@ -137,12 +137,10 @@ async function returnToGameSelection() {
   playSound('ui-back')
   if (mode === 'online' && onlineGroup.groupId && !await leaveCurrentOnlineGroup()) return
   if (game === 'klatschen' && mode === 'offline') {
-    // Keep the latest roster and earlier resume behavior, but do not cover
-    // the lobby with a resume prompt immediately after an explicit exit.
+    // Preserve the saved round and roster for the lobby’s resume button.
     const state = getKlatschenState()
     saveBlobbenGame(state, true)
     players = rosterFromBlobbenState(state)
-    skipBlobbenResumePromptOnce = true
   } else if (game === 'busfahrer' && mode === 'offline') {
     const state = getBusfahrerState()
     saveBusfahrerGame(state)
@@ -611,8 +609,6 @@ let setupMode: SetupMode = 'offline'
 let activeGame: GameKey = 'busfahrer'
 let resumeBlobbenState: KlatschenGameState | null = null
 let resumeBusfahrerState: BusfahrerGameState | null = null
-let blobbenResumeDismissed = false
-let skipBlobbenResumePromptOnce = false
 let previousRenderedRoute = ''
 let setupUtilityModal: SetupUtilityModal = null
 let busfahrerDifficulty: BusfahrerDifficulty = 'standard'
@@ -2121,8 +2117,6 @@ function restartBlobbenInPlace() {
   }
   localStorage.removeItem(BLOBBEN_SAVE_KEY)
   resumeBlobbenState = null
-  blobbenResumeDismissed = true
-  skipBlobbenResumePromptOnce = false
   restartKlatschenGame()
 }
 
@@ -2139,7 +2133,6 @@ function resumeLastOfflineGame() {
     if (!saved) { renderModeMenu(); return }
     resumeBlobbenState = saved
     players = rosterFromBlobbenState(saved)
-    blobbenResumeDismissed = true
   } else {
     const saved = loadBusfahrerGame()
     if (!saved || saved.phase === 'final') { renderModeMenu(); return }
@@ -2149,31 +2142,6 @@ function resumeLastOfflineGame() {
   gamePlayerSnapshot = players.map(player => ({ ...player }))
   playSound('ui-confirm')
   void navigateWithHorizontalSlide(activeGame, 'forward')
-}
-
-function showBlobbenResumeConfirmation() {
-  if (blobbenResumeDismissed || activeGame !== 'klatschen' || setupMode !== 'offline' || !loadBlobbenGame()) return
-  const backdrop = document.createElement('div')
-  backdrop.className = 'game-leave-backdrop blobben-resume-backdrop'
-  backdrop.innerHTML = `<section class="game-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="blobben-resume-title" aria-describedby="blobben-resume-description">
-    <h2 id="blobben-resume-title">Spiel fortsetzen?</h2>
-    <p id="blobben-resume-description">Möchtest du dein letztes Blobben-Spiel weiterspielen?</p>
-    <div class="game-leave-actions"><button type="button" class="game-button" data-resume-no>Nein</button><button type="button" class="game-button primary" data-resume-yes>Ja</button></div>
-  </section>`
-  app.append(backdrop)
-  const no = backdrop.querySelector<HTMLButtonElement>('[data-resume-no]')!
-  const yes = backdrop.querySelector<HTMLButtonElement>('[data-resume-yes]')!
-  const dismiss = () => { blobbenResumeDismissed = true; backdrop.remove() }
-  no.addEventListener('click', () => { playSound('ui-back'); dismiss() })
-  yes.addEventListener('click', () => {
-    dismiss()
-    resumeLastOfflineGame()
-  })
-  backdrop.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); dismiss() }
-    if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === no ? yes : no).focus() }
-  })
-  no.focus({ preventScroll: true })
 }
 
 function renderPage() {
@@ -2187,14 +2155,6 @@ function renderPage() {
 
   const route = window.location.hash
   const [routeBase, routeQuery = ''] = route.split('?')
-  const enteringBlobbenSelection = (routeBase === '#klatschen-menu' || routeBase === '#klatschen-offline') && previousRenderedRoute !== routeBase
-  if (enteringBlobbenSelection) {
-    if (skipBlobbenResumePromptOnce) {
-      blobbenResumeDismissed = true
-      skipBlobbenResumePromptOnce = false
-    }
-    else blobbenResumeDismissed = false
-  }
   const rerenderingBlobbenGame = routeBase === '#klatschen' && previousRenderedRoute === routeBase
   const rerenderingBusfahrerGame = routeBase === '#busfahrer' && previousRenderedRoute === routeBase
   rememberActiveRound(routeBase ?? '')
@@ -2241,7 +2201,7 @@ function renderPage() {
       onSettings: showBlobbenSettingsMenu,
       deferInitialDealUntilTransition: isPageTransitionRunning,
       ...(!isOnlineGame ? { initialState: savedState, onStateChange: (state) => { saveBlobbenGame(state, true) } } : {}),
-      ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); blobbenResumeDismissed = true; resumeBlobbenState = null } } : {}),
+      ...(!isOnlineGame ? { onRestart: () => { localStorage.removeItem(BLOBBEN_SAVE_KEY); resumeBlobbenState = null } } : {}),
       ...(setupMode === 'online' && onlineGroup.groupId ? {
       canControlPlayer: canControlOnlineSlot,
       actionsLocked: onlineActionsLocked,
@@ -2605,7 +2565,6 @@ function renderModeMenu() {
   bindOnlineModal()
   bindSetupUtilityActions()
   expandPlayerSelectionFrameForContent()
-  showBlobbenResumeConfirmation()
 }
 
 function renderSetupUtilityModal() {
