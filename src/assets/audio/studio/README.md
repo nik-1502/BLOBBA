@@ -1,16 +1,21 @@
-# Studio sound design for BLOBBA
+# Studio II sound design for BLOBBA
 
-20 original, locally synthesized 48 kHz stereo MP3 cues. Subtle padded
-percussion, tuned mallets and layered card-stock textures; no third-party
-recordings. Generated reproducibly by `scripts/generate-studio-sounds.py`.
+20 original 48 kHz stereo MP3 cues, rendered at 192 kb/s from individually
+designed tuned resonators, warm percussion, FM liquid glides and short stereo
+reflections. Menu and feedback cues contain no card noise. Actual draws,
+flips, collection/removal and card-circle dealing use carefully edited and
+remastered real BLOBBA card recordings, retaining the existing source credit
+(CC0 for the original card-draw source; see `../LICENSE-card-draw.txt`).
 
-The previous sound design is retained in Git at commit
-`8e6687829d80f92e52c4c6dedd7d8572b3db9d75` (including the old synthesized UI
-sounds in `src/audio/audioManager.ts` and the old Blobben deal playback).
-Its original MP3 assets are unchanged in `src/assets/audio/`.
-Restore the audio-specific changes only if switching back, rather than
-reverting unrelated game, layout or online features.
+Generate reproducibly with `scripts/generate-studio-sounds.py`.
 
-The deal cue lasts 0.508 seconds (before MP3 encoding padding) to match
-the existing card-ring deal. Audio stays opt-in; volume and mute retain
-the existing saved preferences. The new pack applies to all themes.
+Restore points (audio-specific files only, not unrelated game features):
+- Original sound design: `8e6687829d80f92e52c4c6dedd7d8572b3db9d75`.
+- First Studio pack: `cf947089f80e96ac347cb7421b460e9e13b7eb86`.
+  Preserve the iOS playback and media-session fixes from this commit when
+  restoring only the older audio assets.
+The original MP3 assets are unchanged in `src/assets/audio/`.
+
+The deal cue lasts 0.508 seconds (before MP3 encoding padding) to match the
+existing card-ring animation. Sound remains opt-in, preserving saved volume
+and mute preferences. All themes use the new sounds.
