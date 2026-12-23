@@ -77,3 +77,371 @@ html[data-tv=true] .player-reorder-handle[data-tv-focus=reorder] {cursor:grabbin
   html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game > .busfahrer-shell {width:100%;max-width:none;}
   html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .home-page {padding: var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);}
 }
+
+/* Ten-foot UI: personal screens use the available TV canvas rather than
+   inheriting the desktop/tablet's 1120px shell and 570px content ceiling. */
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .primary-profile-page.shared-main-layout > .setup-shell {
+    --tv-personal-nav: clamp(60px,9vh,100px);
+    --tv-personal-gap: clamp(12px,1.8vh,22px);
+    width:100%; max-width:none; height:100%; min-height:0;
+    padding: var(--wide-inset-top) max(4.5vw,var(--wide-inset-right)) var(--wide-inset-bottom) max(4.5vw,var(--wide-inset-left));
+    gap:var(--tv-personal-gap);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header {
+    --aurora-personal-nav-height: var(--tv-personal-nav);
+    --tv-nav-button: clamp(48px,7vh,76px);
+    grid-template-columns: var(--tv-nav-button) minmax(0,1fr) var(--tv-nav-button);
+    flex-shrink:0; width:100%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .aurora-personal-heading {
+    font-size:clamp(1.55rem,min(3vw,4.6vh),2.8rem) !important;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back {
+    width:var(--tv-nav-button);min-width:var(--tv-nav-button);max-width:var(--tv-nav-button);
+    height:var(--tv-nav-button);min-height:var(--tv-nav-button);max-height:var(--tv-nav-button);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .busfahrer-header .bus-back::before {
+    width:clamp(24px,3.8vh,40px);height:clamp(24px,3.8vh,40px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .setup-stage {
+    flex:1 1 0; min-height:0; width:100%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .setup-stack {
+    width:100%; max-width:none; height:100%; min-height:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page.shared-main-layout .shared-main-panel {
+    position:relative; inset:auto; width:100%; height:100%; min-height:0; max-height:none;
+    padding:2px 3px 4px; margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel:has(.aurora-profile-save-footer) {
+    --tv-skin-gap:clamp(7px,1vh,14px);
+    --tv-skin-row:clamp(74px,calc((100vh - var(--wide-inset-top) - var(--wide-inset-bottom) - var(--tv-personal-nav) - var(--tv-personal-gap) - 48px - 3 * var(--tv-skin-gap)) / 4),205px);
+    grid-template-columns:minmax(0,32%) minmax(0,1fr);
+    gap:clamp(12px,2vh,24px) clamp(18px,2vw,40px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-identity {
+    justify-content:center; gap:clamp(12px,3vh,36px); padding:clamp(16px,3vh,36px);
+    border-radius:clamp(18px,2vw,30px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-identity .profile-preview {
+    width:min(92%,clamp(120px,29vh,300px));max-width:100%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-current-skin {
+    font-size:clamp(1.05rem,2.4vh,1.65rem); margin-top:6px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-details .profile-name-label {
+    font-size:clamp(1rem,2.2vh,1.5rem); margin-bottom:8px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-details .profile-name-input {
+    font-size:clamp(1.15rem,3vh,1.9rem); min-height:clamp(42px,6.6vh,72px); padding:8px 4px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .avatar-fieldset legend {
+    font-size:clamp(1.15rem,3vh,2rem); margin-bottom:clamp(7px,1vh,12px); line-height:1.15;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .avatar-choice-grid {
+    grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--tv-skin-gap); align-content:start;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .avatar-choice {
+    height:var(--tv-skin-row);min-height:0; padding:clamp(3px,.75vh,9px) 4px;
+    display:flex; flex-direction:column; justify-content:center;align-items:center;gap:4px;
+    border-radius:clamp(12px,1.4vw,25px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .avatar-choice-visual {
+    flex:0 1 auto;min-height:0;
+    width:min(90%,calc(var(--tv-skin-row) - clamp(31px,4.6vh,54px)),170px);height:auto;aspect-ratio:1;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .aurora-skin-label {
+    font-size:clamp(.85rem,2.2vh,1.45rem);line-height:1.1;white-space:nowrap; flex-shrink:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .profile-editor-panel .profile-save-button {
+    height:clamp(53px,8vh,85px);min-height:53px;font-size:clamp(1.15rem,3vh,1.9rem);
+    font-weight:800;color:#112e3a !important;
+  }
+
+  /* Settings are balanced vertically instead of crammed against the top. */
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-settings-panel {
+    --tv-settings-row:clamp(68px,16vh,175px);
+    width:100%; height:100%; max-height:none; gap:clamp(14px,2vh,26px) clamp(20px,2.5vw,48px);
+    grid-template-rows:auto minmax(min-content,auto);align-content:center;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-group {
+    gap:clamp(10px,1.6vh,20px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page :is(.theme-settings-group legend,.settings-audio-section h2) {
+    font-size:clamp(1.25rem,3.5vh,2.4rem);line-height:1.15; margin-bottom:clamp(8px,1.4vh,18px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option {
+    min-height:var(--tv-settings-row);padding:clamp(10px,2vh,24px);
+    gap:clamp(12px,2vw,32px);font-size:clamp(1.1rem,3vh,2rem);border-radius:clamp(16px,2vw,28px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option::before {
+    width:clamp(65px,12vh,135px);height:clamp(40px,7.5vh,82px);flex-shrink:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .theme-settings-option input {
+    width:clamp(23px,3.6vh,38px);height:clamp(23px,3.6vh,38px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-language {
+    min-height:clamp(68px,12vh,130px);padding:clamp(12px,2vh,25px);
+    font-size:clamp(1.15rem,3vh,2rem);border-radius:clamp(16px,2vw,28px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-language select {
+    min-height:clamp(45px,7vh,75px);font-size:clamp(1.1rem,2.8vh,1.8rem);padding:8px 35px 8px 16px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-audio-section {
+    align-self:stretch; min-height:0; padding:clamp(14px,2.6vh,30px);gap:clamp(12px,2vh,24px);
+    justify-content:center;border-radius:clamp(16px,2vw,28px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .settings-control-row {
+    min-height:clamp(38px,7vh,76px);font-size:clamp(1.1rem,2.8vh,1.8rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-toggle {
+    width:clamp(68px,10vh,110px);height:clamp(36px,5.3vh,58px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-toggle span::after {
+    width:calc(100% * .43);height:auto;aspect-ratio:1; top:10%;left:5%;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-toggle input:checked + span::after {transform:translateX(110%);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-toggle span::before {
+    left:15%;top:20%;font-size:clamp(16px,2.6vh,28px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting {
+    gap:clamp(8px,1.5vh,18px);padding-top:clamp(10px,2vh,24px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting output {
+    font-size:clamp(1rem,2.5vh,1.7rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting input[type=range] {
+    min-height:clamp(36px,6vh,65px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting input[type=range]::-webkit-slider-runnable-track {
+    height:clamp(9px,1.4vh,15px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page .sound-volume-setting input[type=range]::-webkit-slider-thumb {
+    width:clamp(24px,3.6vh,38px);height:clamp(24px,3.6vh,38px);margin-top:calc((clamp(9px,1.4vh,15px) - clamp(24px,3.6vh,38px)) / 2);
+  }
+}
+
+/* Lobby and game share exactly the same top rail. The player list can still
+   grow vertically; the plus/start actions remain after the final player. */
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #app > .aurora-player-lobby.tv-game-lobby > .player-selection-zoom-layer > .setup-shell {
+    width:100%;max-width:none;min-height:100%;
+    padding:var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
+    gap:clamp(8px,1.3vh,16px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .busfahrer-header {
+    height:auto;min-height:clamp(70px,12vh,130px);width:100%;margin:0;
+    align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    gap:0;position:relative;padding:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .busfahrer-header > .tv-lobby-title {
+    align-self:center;display:flex;flex-direction:column;align-items:center;
+    gap:clamp(7px,1vh,12px);min-width:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .tv-lobby-title h1 {
+    position:static;inset:auto;translate:0 0 !important;transform:none;width:auto;max-width:100%;
+    margin:0;line-height:1.10;white-space:nowrap;overflow:visible;
+    font:700 clamp(1.7rem,min(4.2vw,6.7vh),4.4rem)/1.10 Fredoka,Inter,system-ui,sans-serif !important;
+    letter-spacing:-.02em;color:#ffe1a9!important;
+    background:linear-gradient(180deg,#fffdf0 0%,#ffe8b7 40%,#dfa66d 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent!important;
+    filter:drop-shadow(0 2px 0 #755f47) drop-shadow(0 6px 9px #09111ec2);text-shadow:none;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .klatschen-global-rule {
+    position:static;inset:auto;transform:none;margin:0;
+    font-size:clamp(.75rem,min(1.15vw,2.4vh),1.2rem);white-space:nowrap;line-height:1.3;
+    padding:5px 14px;flex:0 0 auto;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .busfahrer-header .bus-back {
+    width:clamp(135px,15vw,260px);max-width:none;height:clamp(47px,7vh,76px);min-height:0;max-height:none;
+    padding:5px 9px;font-size:clamp(1.05rem,1.55vw,1.75rem);margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .selection-utility-actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-self:end;
+    width:clamp(135px,15vw,260px);height:clamp(47px,7vh,76px);gap:clamp(5px,.6vw,12px);margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .selection-utility-actions > .selection-utility-button {
+    width:100%;height:100%;min-width:0;max-width:none;min-height:0;max-height:none;
+    font-size:clamp(1.3rem,2.1vw,2.2rem);border-radius:13px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .selection-utility-button svg {width:clamp(24px,3.8vh,40px);height:clamp(24px,3.8vh,40px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .setup-stage {
+    padding:0; min-height:0; height:auto; flex:1 0 auto;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .setup-stack {
+    width:100%;max-width:none;min-height:0;height:auto;padding:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby :is(.setup-game-panel,.setup-game-panel:has(.offline-panel)) {
+    width:min(1180px,84%);max-width:none;margin:0 auto;
+    gap:clamp(14px,2vh,26px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby.player-selection-busfahrer .setup-game-panel {margin-top:0;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .setup-mode-switch {
+    padding:clamp(4px,.7vh,8px);border-radius:clamp(12px,1.6vw,22px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .setup-mode-switch .game-button,
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .offline-panel :is(.setup-add-player,.setup-start-game) {
+    height:clamp(48px,8vh,86px);min-height:clamp(48px,8vh,86px);
+    font-size:clamp(1.1rem,3vh,2rem);padding:8px 18px;font-weight:750;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .offline-panel .setup-start-game {color:#142b36!important;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .aurora-roster-heading h2 {
+    font-size:clamp(1.25rem,3.5vh,2.25rem);line-height:1.15;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .offline-panel {gap:clamp(9px,1.5vh,18px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .offline-panel .player-table {gap:clamp(8px,1.2vh,16px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .player-table > .player-row[data-player-row] {
+    --lobby-avatar:clamp(48px,8vh,88px);--lobby-row-gap:clamp(12px,1.5vw,25px);
+    grid-template-columns:var(--row-avatar) minmax(0,1fr) clamp(47px,6vh,68px);
+    min-height:clamp(68px,11vh,118px);padding:clamp(7px,1.2vh,14px);
+    border-radius:clamp(14px,2vw,25px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .player-table > .player-row[data-player-row]:not(:has(.player-remove)) {grid-template-columns:var(--row-avatar) minmax(0,1fr);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .player-table :is(.player-entry-input,.player-entry-trigger) {font-size:clamp(1.15rem,3vh,1.9rem);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .player-table .player-reorder-handle {width:clamp(40px,6vh,66px);flex-basis:clamp(40px,6vh,66px);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .player-table .player-remove {width:clamp(47px,6vh,68px);min-width:0;padding:12px;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby .online-panel :is(.setup-copy,.online-actions .game-button,.setup-text-input,.online-group-tools .game-button,.online-invite-link .game-button) {
+    font-size:clamp(1rem,2.6vh,1.6rem);
+  }
+}
+
+/* BLOBB-FAHRER's TV board shares the other game's header and uses
+   comfortable, distance-readable content throughout the whole round. */
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .tv-game-lobby.player-selection-busfahrer .tv-lobby-title h1,
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .busfahrer-game-title {
+    background:linear-gradient(180deg,#f3fffb 0%,#b5f4e8 45%,#79b7c8 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent!important;
+    color:#b5f4e8!important;filter:drop-shadow(0 2px 0 #347781) drop-shadow(0 6px 9px #09111ec2);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game > .busfahrer-shell {
+    height:100%; min-height:0;
+    padding:var(--wide-inset-top) var(--wide-inset-right) var(--wide-inset-bottom) var(--wide-inset-left);
+    gap:clamp(8px,1.3vh,16px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .busfahrer-header {
+    min-height:clamp(70px,12vh,130px);flex-shrink:0;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .busfahrer-header .busfahrer-game-title {
+    position:static;inset:auto;translate:0 0!important;transform:none;width:auto;max-width:100%;
+    font:700 clamp(1.7rem,min(4.2vw,6.7vh),4.4rem)/1.10 Fredoka,Inter,system-ui,sans-serif !important;
+    letter-spacing:-.02em;overflow:visible;margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .busfahrer-header .busfahrer-game-title > span {
+    display:inline;font:inherit!important;color:inherit!important;-webkit-text-fill-color:transparent!important;background:inherit;background-clip:text;-webkit-background-clip:text;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .busfahrer-header > button {
+    width:clamp(135px,15vw,260px);max-width:none;height:clamp(47px,7vh,76px);min-height:0;max-height:none;
+    padding:5px 9px;font-size:clamp(1.05rem,1.55vw,1.75rem);margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-wrap {
+    width:100%;max-width:none;min-height:0;height:100%;align-items:center;justify-items:center;grid-template-columns:minmax(0,1fr);justify-content:stretch;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen {
+    width:min(1450px,88%);max-width:none;height:min(78vh,100%);min-height:0;
+    --turn-avatar-size:clamp(125px,36vh,360px);
+    grid-template-columns:minmax(0,45%) minmax(0,1fr);
+    gap:clamp(12px,2vh,28px);padding:clamp(16px,3vw,48px);
+    align-self:center;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen .turn-player-name {
+    font-size:clamp(2rem,6.5vh,4.7rem);line-height:1.04;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen > .player-turn-prompt {
+    font-size:clamp(1.25rem,3.8vh,2.4rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions {
+    width:min(100%,520px);max-width:none;margin:0;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions .game-button {
+    height:clamp(52px,9vh,94px);min-height:52px;font-size:clamp(1.2rem,3vh,2.1rem);color:#142b36;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-stage {
+    min-height:0;gap:clamp(8px,1.5vh,18px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-progress {
+    font-size:clamp(1rem,2.6vh,1.65rem);gap:clamp(9px,1.5vw,25px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-stage:has(:is(.question-panel,.pyramid-panel,.pyramid-target-screen,.bus-panel)) {
+    grid-template-rows:auto clamp(68px,16vh,160px) minmax(0,1fr);gap:clamp(8px,1.5vh,18px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-stage:has(.question-panel) .question-panel {
+    --phase-one-control-height:clamp(50px,8vh,86px);
+    --phase-one-feedback-height:clamp(40px,7vh,74px);
+    padding:clamp(9px,2vh,24px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-stage:has(.question-panel) .question-card-slot .playing-card {
+    width:clamp(70px,18vh,182px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game :is(.question-panel,.pyramid-panel,.pyramid-target-screen,.bus-panel,.game-summary-panel) h2 {
+    font-size:clamp(1.3rem,3.8vh,2.8rem);line-height:1.1;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game :is(.phase-one-prompt,.phase-one-feedback-zone .feedback,.bus-prompt-zone,.bus-prompt-zone .feedback) {
+    font-size:clamp(1rem,2.8vh,1.9rem);line-height:1.2;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game :is(.question-panel,.pyramid-panel,.pyramid-target-screen,.bus-panel,.game-summary-panel) .game-button {
+    font-size:clamp(1rem,2.7vh,1.9rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-stage:has(:is(.question-panel,.pyramid-panel,.bus-panel,.pyramid-target-screen)) .current-player-footer .pyramid-target-avatar {
+    width:clamp(90px,25vh,260px);height:clamp(90px,25vh,260px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .current-player-footer strong {
+    font-size:clamp(1.4rem,4vh,2.8rem);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid-panel {
+    container-type:size; min-width:0;
+    --phase-action-height:clamp(48px,8vh,84px);
+    --pyramid-card-width:max(15px,min(92px,9cqw,calc((100cqh - var(--phase-action-height) - 74px) * 5 / 28)));
+    --pyramid-grid-gap:4px;--pyramid-row-card-gap:6px;--pyramid-shift:0px;
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) var(--phase-action-height);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid-panel .pyramid {margin:0;width:100%;min-height:0;align-self:center;}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid .playing-card {width:var(--pyramid-card-width);}
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid-panel > .game-button {
+    width:100%;height:var(--phase-action-height);min-height:var(--phase-action-height);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid-panel .pyramid-offer {
+    position:static;inset:auto;width:100%;height:var(--phase-action-height);
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr);gap:8px;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .pyramid-panel :is(.pyramid-side-choice,.pyramid-offer-question) {
+    position:static;inset:auto;width:100%;min-width:0;max-width:none;height:var(--phase-action-height);
+    font-size:clamp(.88rem,2.2vh,1.6rem);padding:4px;white-space:normal;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .bus-panel {
+    --bus-control-height:clamp(50px,8vh,86px);
+    --bus-prompt-height:clamp(30px,5vh,52px);
+    grid-template-rows:auto minmax(0,1fr) 2px minmax(var(--bus-prompt-height),auto) var(--bus-control-height);
+    gap:clamp(5px,1vh,12px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .bus-card-row .playing-card {
+    width:max(18px,min(178px,calc((100cqw - (var(--bus-slot-count) - 1) * var(--bus-slot-gap)) / var(--bus-slot-count)),calc((100cqh - var(--bus-control-height) - var(--bus-prompt-height) - 65px) * 5 / 7)));
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-summary-panel {
+    width:min(1320px,95%);max-width:none;grid-template-rows:auto minmax(0,1fr) clamp(53px,8vh,86px);
+    gap:clamp(10px,1.7vh,20px);padding:clamp(14px,2.5vh,30px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-summary-panel .game-stats-row {
+    font-size:clamp(1rem,2.8vh,1.8rem);padding:clamp(8px,1.5vh,18px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-summary-panel .game-stats-player .pyramid-target-avatar {
+    width:clamp(38px,6vh,68px);height:clamp(38px,6vh,68px);
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .game-summary-panel > .game-button {
+    height:clamp(53px,8vh,86px);min-height:53px;
+  }
+}
+
+@media (orientation: landscape) {
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .settings-page :is(.theme-settings-option > span,.settings-language > strong,.settings-control-row > strong,.settings-control-row > span,.settings-language select) {
+    font-size:clamp(1.05rem,3vh,1.9rem)!important;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-details .profile-name-label {
+    font-size:clamp(1rem,2.4vh,1.5rem)!important;
+  }
+  html[data-tv=true][data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page .aurora-profile-details .profile-name-input {
+    font-size:clamp(1.15rem,3vh,1.9rem)!important;
+  }
+}

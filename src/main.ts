@@ -2490,7 +2490,9 @@ function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER',
   pendingKeyboardPositionCleanup = undefined
   const isGreenGameSelection = appTheme === 'green' && pageClass.includes('player-selection-blobben')
   const isGreenBlobbenSelection = isGreenGameSelection && !pageClass.includes('player-selection-busfahrer')
-  const useSharedStageTitle = centerTitle || pageClass.includes('primary-profile-page')
+  const tvGameSelection = appTheme === 'aurora' && isTvBrowser() && pageClass.includes('player-selection-page')
+  const useSharedStageTitle = !tvGameSelection && (centerTitle || pageClass.includes('primary-profile-page'))
+  const tvLobbyTitle = tvGameSelection ? `<div class="tv-lobby-title"><h1>${title}</h1>${pageClass.includes('player-selection-blobben') ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : ''}</div>` : ''
   const headerEnd = pageClass.includes('player-selection-page')
     ? `<div class="selection-utility-actions">
         <button class="selection-utility-button" type="button" data-setup-info aria-label="Spiel erklären" title="Spiel erklären">i</button>
@@ -2507,8 +2509,8 @@ function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER',
   const zoomLayerEnd = pageClass.includes('player-selection-page')
     ? '<div class="player-selection-bottom-spacer" aria-hidden="true"></div></div>'
     : ''
-  app.innerHTML = `<main class="busfahrer-page setup-page ${pageClass}">${fixedPlayerBackground}${zoomLayerStart}<div class="busfahrer-shell setup-shell">
-    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? (pageClass.includes('primary-profile-page') ? `<h1 class="aurora-personal-heading">${title}</h1><span class="aurora-legacy-heading-space"></span>` : '<span></span>') : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
+  app.innerHTML = `<main class="busfahrer-page setup-page ${pageClass}${tvGameSelection ? ' tv-game-lobby' : ''}">${fixedPlayerBackground}${zoomLayerStart}<div class="busfahrer-shell setup-shell">
+    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${tvGameSelection ? tvLobbyTitle : isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? (pageClass.includes('primary-profile-page') ? `<h1 class="aurora-personal-heading">${title}</h1><span class="aurora-legacy-heading-space"></span>` : '<span></span>') : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
     ${isGreenBlobbenSelection ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : isGreenGameSelection ? '<div class="klatschen-global-rule busfahrer-rule-spacer" aria-hidden="true">&nbsp;</div>' : ''}
     <section class="setup-stage"><div class="setup-stack">${useSharedStageTitle && !isGreenGameSelection ? `<h1 class="setup-title">${title}</h1>` : ''}${content}</div></section>
   </div>${zoomLayerEnd}</main>`

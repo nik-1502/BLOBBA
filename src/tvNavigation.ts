@@ -35,7 +35,8 @@ export function isTvBrowser(agent: string = navigator.userAgent) {
 
 const selector = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button][tabindex]'
 const editingSelector = 'input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=hidden]),textarea,select,[contenteditable=true]'
-const gameActionSelector = '.klatschen-draw-button,.klatschen-next-button,.klatschen-detective-open,.game-stage .game-button.primary'
+const busActionSelector = '#busfahrer-game .game-stage button'
+const gameActionSelector = '.klatschen-draw-button,.klatschen-next-button,.klatschen-detective-open,' + busActionSelector
 const overlaySelector = '[aria-modal=true],.card-name-dialog-backdrop'
 const directions: Direction[] = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 const keyNames: Record<number, string> = {37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',13:'Enter',461:'Escape'}
@@ -69,11 +70,11 @@ function choices(scope: HTMLElement) {
 function primary(scope: HTMLElement, list: HTMLElement[]): HTMLElement | undefined {
   // Playing should never require moving across the entire screen every turn.
   if (scope.id === 'app') {
-    for (const match of ['[data-klatschen-action=detective-open]','.klatschen-next-button','[data-klatschen-action=draw]','.player-turn-actions .game-button.primary']) {
+    for (const match of ['[data-klatschen-action=detective-open]','.klatschen-next-button','[data-klatschen-action=draw]','.player-turn-actions .game-button.primary',busActionSelector]) {
       const control = list.find(el => el.matches(match))
       if (control) return control
     }
-    if (scope.querySelector('.klatschen-draw-button:disabled,.klatschen-next-button:disabled:not([data-klatschen-action=wait])')) return undefined
+    if (scope.querySelector('.klatschen-draw-button:disabled,.klatschen-next-button:disabled:not([data-klatschen-action=wait]),#busfahrer-game .game-stage button:disabled')) return undefined
   }
   return list.find(el => el.matches('[data-leave-cancel],[data-blobben-cancel],[data-resume-no]')) ?? list[0]
 }
@@ -123,6 +124,7 @@ export function installTvNavigation(app: HTMLElement) {
   let selected: HTMLElement | null = null
   let marker: HTMLElement | null = null
   let previousIdentity = '', previousRoute = '', previousScope: HTMLElement | null = null
+  let actionIntent = false
   let editing: HTMLElement | null = null
   let keyboardVisible = false
   let reordering = false
@@ -132,6 +134,7 @@ export function installTvNavigation(app: HTMLElement) {
   function select(el: HTMLElement, scroll = true) {
     clearMarker()
     selected = el
+    actionIntent = el.matches(gameActionSelector)
     previousIdentity = identity(el)
     marker = region(el)
     marker.dataset.tvFocus = reordering ? 'reorder' : 'true'
@@ -159,7 +162,7 @@ export function installTvNavigation(app: HTMLElement) {
     reordering = false
     const actual = document.activeElement
     const active = actual instanceof HTMLElement && list.includes(actual) ? actual : null
-    const gameAction = sameView && selected?.matches(gameActionSelector)
+    const gameAction = sameView && actionIntent
     const replacement = gameAction ? list.find(el => el.matches(gameActionSelector)) : null
     if (gameAction && !replacement && scope.querySelector('#klatschen-game,#busfahrer-game')) {
       // The next action is briefly disabled while the draw animation runs.
@@ -171,11 +174,11 @@ export function installTvNavigation(app: HTMLElement) {
     if (candidate) {
       if (candidate === active && candidate.matches(editingSelector)) editing = candidate
       select(candidate, false)
-    } else { clearMarker(); selected = null }
+    } else { clearMarker(); selected = null; actionIntent = false }
   }
   function schedule() { if (!scheduled) scheduled = requestAnimationFrame(restore) }
   const observer = new MutationObserver(schedule)
-  observer.observe(app, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','aria-disabled','hidden','aria-hidden','class']})
+  observer.observe(app, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','aria-disabled','hidden','aria-hidden','class','data-tv-focus']})
   window.addEventListener('hashchange', schedule)
   window.addEventListener('focus', schedule)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule() })
@@ -193,7 +196,7 @@ export function installTvNavigation(app: HTMLElement) {
     if (el.matches(editingSelector)) editing = el
     else if (editing !== el) editing = null
     if (region(el) !== marker) {
-      clearMarker(); selected = el; previousIdentity = identity(el)
+      clearMarker(); selected = el; previousIdentity = identity(el); actionIntent = el.matches(gameActionSelector)
       marker = region(el); marker.dataset.tvFocus = 'true'
     }
   })
@@ -204,7 +207,7 @@ export function installTvNavigation(app: HTMLElement) {
   app.addEventListener('pointerdown', event => {
     const el = event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null
     if (el && choices(getScope(app)).includes(el)) {
-      reordering = false; clearMarker(); selected = el; previousIdentity = identity(el)
+      reordering = false; clearMarker(); selected = el; previousIdentity = identity(el); actionIntent = el.matches(gameActionSelector)
       marker = region(el); marker.dataset.tvFocus = 'true'
     }
   })
@@ -228,7 +231,12 @@ export function installTvNavigation(app: HTMLElement) {
     event.preventDefault(); event.stopPropagation()
     restore()
     const scope = getScope(app), list = choices(scope)
-    if (!selected || !list.includes(selected)) return
+    if (!selected || !list.includes(selected)) {
+      // A deliberate direction press can still reach a header while waiting
+      // on another online player. Never activate an unrelated button on OK.
+      if (key !== 'Enter' && list[0]) select(list[0]);
+      return
+    }
     if (key === 'Enter') {
       if (event.repeat) return
       if (selected.matches('[data-player-reorder]')) {

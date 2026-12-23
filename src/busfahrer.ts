@@ -62,13 +62,13 @@ const questions = [
   { title: 'Rot oder Blau?', options: [['Rot', 'red'], ['Blau', 'blue']] },
   { title: 'Höher, gleich oder tiefer?', options: [['Höher', 'higher'], ['Gleich', 'equal'], ['Tiefer', 'lower']] },
   { title: 'Innen oder außen?', options: [['Innen', 'inside'], ['Außen', 'outside']] },
-  { title: 'Welche Kartenfarbe?', options: [['♥', 'heart'], ['◆', 'diamond'], ['★', 'star'], ['●', 'moon']] },
+  { title: 'Welches Symbol?', options: [['♥', 'heart'], ['◆', 'diamond'], ['★', 'star'], ['●', 'moon']] },
 ]
 const questionPrompts = [
   '<span class="prompt-red">Rot</span> oder <span class="prompt-blue">Blau</span>?',
   '<span class="prompt-red">Höher</span>, <span class="prompt-purple">Gleich</span> oder <span class="prompt-blue">Tiefer</span>?',
   '<span class="prompt-red">Innen</span> oder <span class="prompt-blue">Außen</span>?',
-  'Welche <span class="prompt-purple">Kartenfarbe</span>?',
+  'Welches <span class="prompt-purple">Symbol</span>?',
 ]
 const choiceNames: Record<string, string> = { heart: 'Herz', diamond: 'Karo', star: 'Stern', moon: 'Mond' }
 const pyramidOrder = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0]
