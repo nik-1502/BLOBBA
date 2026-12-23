@@ -1736,16 +1736,19 @@ html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-d
   }
 }
 
-/* The primary profile is a scrollable collection with a fixed action footer.
-   The button no longer disappears beneath the twenty Octi skins. */
+/* The save action floats on top of the collection, without an opaque
+   footer panel. The spare scroll padding lets the last skins move clear
+   of the button; the transparent overlay never intercepts their touches. */
 html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel:has(.aurora-profile-save-footer) {
+  --aurora-profile-action-inset: max(12px,env(safe-area-inset-bottom,0px));
   display:grid;
-  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-rows:minmax(0,1fr);
   gap:0;
   overflow:hidden !important;
   padding-bottom:0;
 }
 html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content {
+  grid-area:1/1;
   min-height:0;
   overflow-y:auto;
   overflow-x:hidden;
@@ -1753,7 +1756,8 @@ html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-conte
   scrollbar-color:#81a9af70 transparent;
   touch-action:pan-y;
   overscroll-behavior:contain;
-  padding:0 2px 6px;
+  padding:0 2px calc(80px + var(--aurora-profile-action-inset));
+  scroll-padding-bottom:calc(80px + var(--aurora-profile-action-inset));
 }
 html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content .profile-auth-row {
   position:static;
@@ -1766,18 +1770,23 @@ html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-conte
   margin-bottom:12px;
 }
 html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer {
+  grid-area:1/1;
+  align-self:end;
   position:relative;
   z-index:3;
-  padding:12px 0 max(12px,env(safe-area-inset-bottom,0px));
-  border-top:1px solid #8eb6bf38;
-  background:linear-gradient(180deg,#142838ee,#101d2d);
+  padding:0 0 var(--aurora-profile-action-inset);
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  pointer-events:none;
 }
 html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-save-footer .profile-save-button {
   margin:0;
+  pointer-events:auto;
 }
 @media (orientation:landscape) {
   html[data-theme-choice='aurora'][data-theme='neon'] .primary-profile-page:not(.settings-page) .primary-profile-editor-panel:has(.aurora-profile-save-footer) {
-    grid-template-rows:auto auto;
+    grid-template-rows:auto;
     overflow:visible !important;
   }
   html[data-theme-choice='aurora'][data-theme='neon'] .aurora-profile-scroll-content {overflow:visible;}
