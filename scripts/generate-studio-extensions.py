@@ -12,7 +12,7 @@ import sys
 sys.dont_write_bytecode = True
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import resample_poly
+from scipy.signal import resample_poly, butter, sosfilt
 
 source = Path(__file__).with_name('generate-studio-sounds.py')
 spec = importlib.util.spec_from_file_location('studio_ii', source)
@@ -84,6 +84,32 @@ def final_a(name, output):
         studio.encode(wav,output)
     return 20*np.log10(np.sqrt(np.mean(x*x)))
 
+# Exact rendering chain used for the approved reference sample, Karte 1.
+def approved_card_draw(output):
+    rate = 48000
+    source = Path(__file__).with_name('audio-source') / 'card-slide-8.ogg'
+    y = np.frombuffer(subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-i', str(source), '-f', 'f32le',
+        '-ac', '2', '-ar', str(rate), '-'
+    ]), np.float32).reshape(-1, 2).astype(float)
+    w = np.sqrt(np.mean(np.pad(y, ((0, 480-len(y)%480), (0, 0))).reshape(-1, 480, 2)**2, axis=(1, 2)))
+    active = np.where(w > max(w)*.033)[0]
+    y = y[max(0, active[0]*480-480):min(len(y), (active[-1]+1)*480+960)]
+    y = sosfilt(butter(1, 45, btype='highpass', fs=rate, output='sos'), y, axis=0)
+    peak, rms = np.max(np.abs(y)), np.sqrt(np.mean(y*y))
+    y *= min(10**(-26/20)/rms, .42/peak)
+    n = min(round(.002*rate), len(y)//2)
+    y[:n] *= np.linspace(0, 1, n)[:, None]
+    n = min(round(.012*rate), len(y)//2)
+    y[-n:] *= np.linspace(1, 0, n)[:, None]
+    y = np.pad(y, ((round(.008*rate), round(.018*rate)), (0, 0)))
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp)/'cue.wav'
+        wavfile.write(wav, rate, np.int16(y*32767))
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav),
+            '-c:a', 'libmp3lame', '-b:a', '256k', '-map_metadata', '-1', str(output)], check=True)
+    return 20*np.log10(np.sqrt(np.mean(y*y)))
+
 def answer_correct(m):
     f(m,'card-draw',.112,.229,.006,.12,.17,-.08)
     r(m,71,.10,.22,.21,.08,'silk')
@@ -101,7 +127,7 @@ SPECS=[
     ('player-add',.21,.185,player_add),('player-remove',.18,.165,player_remove),
     ('avatar-select',.22,.185,avatar_select),('card-info-open',.185,.17,card_info_open),
     ('step-up',.13,.14,step_up),('step-down',.13,.14,step_down),
-    ('blobben-card-draw',.25,.25,None),
+    ('blobben-card-draw',.306,.42,None),
     ('answer-correct',.43,.26,answer_correct),('answer-wrong',.42,.235,answer_wrong),
 ]
 
@@ -112,7 +138,9 @@ if __name__ == '__main__':
         for name,duration,peak,design in SPECS:
             if selected and name not in selected: continue
             if design is None:
-                print(name,round(final_a(name,studio.DEST/(name+'.mp3')),1),'dBFS RMS')
+                output=studio.DEST/(name+'.mp3')
+                rms=approved_card_draw(output) if name=='blobben-card-draw' else final_a(name,output)
+                print(name,round(rms,1),'dBFS RMS')
                 continue
             pcm=studio.render(name,duration,peak,design)
             wav=tmp/(name+'.wav');studio.write_wav(wav,pcm);studio.encode(wav,studio.DEST/(name+'.mp3'))

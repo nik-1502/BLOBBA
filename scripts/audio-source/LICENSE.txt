@@ -2,3 +2,8 @@ cut.wav — Playing Card Sounds, Brian MacIntosh (BMacZero)
 Original PCM file: https://opengameart.org/sites/default/files/cut.wav
 Source: https://opengameart.org/content/playing-card-sounds
 License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+card-slide-8.ogg — Casino Audio 1.1, Kenney
+Original archive: https://opengameart.org/sites/default/files/kenney_casino-audio.zip
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
