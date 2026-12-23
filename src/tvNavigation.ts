@@ -259,6 +259,19 @@ export function installTvNavigation(app: HTMLElement) {
       }
       reordering = false; select(selected)
     }
+    // Spion places its task button inside the card and the next button
+    // outside it. On TV those controls can occupy different columns, so
+    // spatial scoring alone can skip the task and jump to the header.
+    const cardScreen = selected.closest('.klatschen-card-screen')
+    if (cardScreen && scope.id === 'app') {
+      const targetSelector = key === 'ArrowUp' && selected.matches('.klatschen-next-button')
+        ? '[data-klatschen-action="detective-open"]'
+        : key === 'ArrowDown' && selected.matches('[data-klatschen-action="detective-open"]')
+          ? '.klatschen-next-button'
+          : null
+      const target = targetSelector && list.find(el => cardScreen.contains(el) && el.matches(targetSelector))
+      if (target) { select(target); return }
+    }
     const others = list.filter(el => el !== selected)
     const index = directionalTarget(region(selected).getBoundingClientRect(), others.map(el => region(el).getBoundingClientRect()), key as Direction)
     if (index >= 0) select(others[index]!)
