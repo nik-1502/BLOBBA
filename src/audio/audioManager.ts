@@ -45,13 +45,40 @@ function soundUrl(name: string) {
   return soundFiles[`../assets/audio/studio/${name}.mp3`]
 }
 
-function configureEffectsSession() {
-  // AudioSession is not yet available on every browser. Ambient sound is
-  // explicitly a UI/game effect, not music or a lock-screen media player.
+let sessionReleaseTimer: number | undefined
+let effectsSessionType: 'ambient' | 'playback' | undefined
+
+function configureEffectsSession(playing: boolean) {
+  // iOS's Ambient category is muted by the Ring/Silent switch. Use the
+  // Playback category only for the lifetime of audible game effects,
+  // then remove it so WebKit no longer advertises a Now Playing session.
+  const type = playing && isAppleMobile ? 'playback' : 'ambient'
+  if (effectsSessionType === type) return
   try {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-    if (session) session.type = 'ambient'
+    if (session) {
+      session.type = type
+      effectsSessionType = type
+    }
   } catch { /* Older browsers use their default Web Audio category. */ }
+}
+
+function cancelSessionRelease() {
+  window.clearTimeout(sessionReleaseTimer)
+  sessionReleaseTimer = undefined
+}
+
+function releaseEffectsSession() {
+  cancelSessionRelease()
+  configureEffectsSession(false)
+}
+
+function releaseEffectsSessionWhenIdle() {
+  cancelSessionRelease()
+  if (activeSources.size || pendingCues.size || unlockPromise) return
+  sessionReleaseTimer = window.setTimeout(() => {
+    if (!activeSources.size && !pendingCues.size && !unlockPromise) releaseEffectsSession()
+  }, 80)
 }
 
 function createContext() {
@@ -104,6 +131,7 @@ export function setSoundEffectsEnabled(value: boolean) {
   if (value) void unlockAudio()
   else {
     stopAllSounds()
+    releaseEffectsSession()
     if (context?.state === 'running') void context.suspend().catch(() => {})
   }
 }
@@ -113,27 +141,44 @@ export function setSoundEffectsVolume(value: number) {
   persist(VOLUME_KEY, String(volume))
   if (master && context) master.gain.setTargetAtTime(volume, context.currentTime, .02)
   for (const audio of mediaFallback.values()) audio.volume = volume
+  if (volume === 0) { stopAllSounds(); releaseEffectsSession() }
 }
 
 export function unlockAudio(): Promise<boolean> {
-  if (!enabled || document.hidden) return Promise.resolve(false)
-  configureEffectsSession()
-  if (context?.state === 'running') return Promise.resolve(true)
-  if (unlockPromise) return unlockPromise
+  if (!enabled || document.hidden || volume === 0) return Promise.resolve(false)
+  cancelSessionRelease()
+  configureEffectsSession(true)
+  if (context?.state === 'running') {
+    releaseEffectsSessionWhenIdle()
+    return Promise.resolve(true)
+  }
+  // An early touch pointerdown can lack media activation on iOS; do not
+  // let its unsettled resume promise block the subsequent real tap.
+  if (unlockPromise && !navigator.userActivation?.isActive) return unlockPromise
   try {
     const ctx = createContext()
-    if (!ctx) return Promise.resolve(false)
-    // Do this synchronously in the actual user gesture (including iOS PWAs).
+    if (!ctx) { releaseEffectsSessionWhenIdle(); return Promise.resolve(false) }
     const silent = ctx.createBufferSource()
     silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
     silent.connect(ctx.destination)
+    silent.addEventListener('ended', () => silent.disconnect(), { once: true })
     silent.start()
     preloadSamples(ctx)
-    const pending = ctx.resume().then(() => ctx.state === 'running').catch(() => false)
+    const pending = Promise.race([
+      ctx.resume().then(() => ctx.state === 'running').catch(() => false),
+      new Promise<boolean>(resolve => window.setTimeout(() => resolve(ctx.state === 'running'), 1000)),
+    ])
     unlockPromise = pending
-    void pending.finally(() => { if (unlockPromise === pending) unlockPromise = null })
+    void pending.finally(() => {
+      if (unlockPromise !== pending) return
+      unlockPromise = null
+      if (!enabled || document.hidden) {
+        releaseEffectsSession()
+        if (ctx.state === 'running') void ctx.suspend().catch(() => {})
+      } else releaseEffectsSessionWhenIdle()
+    })
     return pending
-  } catch { return Promise.resolve(false) }
+  } catch { releaseEffectsSessionWhenIdle(); return Promise.resolve(false) }
 }
 
 export function stopSound(name: SoundName) {
@@ -148,6 +193,7 @@ export function stopSound(name: SoundName) {
     audio.pause()
     try { audio.currentTime = 0 } catch { /* Metadata not ready yet. */ }
   }
+  releaseEffectsSessionWhenIdle()
 }
 
 function stopAllSounds() {
@@ -175,6 +221,8 @@ function playMediaFallback(name: SoundName) {
 
 function playBuffer(name: SoundName, sample: AudioBuffer) {
   if (!context || context.state !== 'running' || !master || !enabled || volume === 0 || document.hidden) return
+  cancelSessionRelease()
+  configureEffectsSession(true)
   const source = context.createBufferSource()
   source.buffer = sample
   source.connect(master)
@@ -182,14 +230,17 @@ function playBuffer(name: SoundName, sample: AudioBuffer) {
   source.addEventListener('ended', () => {
     if (activeSources.get(name) === source) activeSources.delete(name)
     source.disconnect()
+    releaseEffectsSessionWhenIdle()
   }, { once: true })
-  source.start()
+  source.start(context.currentTime + (isAppleMobile ? .025 : 0))
 }
 
 export function playSound(name: SoundName) {
   if (!enabled || volume === 0 || document.hidden) return
   if (clickDispatchActive) soundPlayedForClick = true
   stopSound(name)
+  cancelSessionRelease()
+  configureEffectsSession(true)
   const sample = buffers.get(name)
   if (context?.state === 'running' && sample) {
     playBuffer(name, sample)
@@ -205,30 +256,35 @@ export function playSound(name: SoundName) {
   if (!ctx) {
     pendingCues.delete(name)
     playMediaFallback(name)
+    releaseEffectsSessionWhenIdle()
     return
   }
   void Promise.all([ready, cacheSample(ctx, name)]).then(([running, decoded]) => {
     if (pendingCues.get(name) !== ticket) return
     pendingCues.delete(name)
-    if (!enabled || volume === 0 || document.hidden || performance.now() - startedAt > 250) return
+    if (!enabled || volume === 0 || document.hidden || performance.now() - startedAt > 1200) { releaseEffectsSessionWhenIdle(); return }
     if (running && decoded) playBuffer(name, decoded)
-    else playMediaFallback(name)
-  }).catch(() => {})
+    else { playMediaFallback(name); releaseEffectsSessionWhenIdle() }
+  }).catch(() => { pendingCues.delete(name); releaseEffectsSessionWhenIdle() })
 }
 
-// A real pointer/key gesture warms the audio buffers before the click
-// action. Do not initialize a media session on startup when sounds are off.
-document.addEventListener('pointerdown', () => { if (enabled && context?.state !== 'running') void unlockAudio() }, { capture: true, passive: true })
-document.addEventListener('keydown', () => { if (enabled && context?.state !== 'running') void unlockAudio() }, { capture: true })
+// Touch activation is delivered at pointerup/touchend, not necessarily
+// pointerdown; retry on the actual click as well as a TV remote key.
+const warmAudio = () => { if (enabled && context?.state !== 'running') void unlockAudio() }
+document.addEventListener('pointerdown', event => { if (event.pointerType !== 'touch') warmAudio() }, { capture: true, passive: true })
+document.addEventListener('pointerup', event => { if (event.pointerType === 'touch') warmAudio() }, { capture: true, passive: true })
+document.addEventListener('touchend', warmAudio, { capture: true, passive: true })
+document.addEventListener('click', warmAudio, { capture: true })
+document.addEventListener('keydown', warmAudio, { capture: true })
+function suspendEffects() {
+  stopAllSounds()
+  releaseEffectsSession()
+  if (context?.state === 'running') void context.suspend().catch(() => {})
+}
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return
-  stopAllSounds()
-  if (context?.state === 'running') void context.suspend().catch(() => {})
+  if (document.hidden) suspendEffects()
 })
-window.addEventListener('pagehide', () => {
-  stopAllSounds()
-  if (context?.state === 'running') void context.suspend().catch(() => {})
-})
+window.addEventListener('pagehide', suspendEffects)
 
 const actionSoundMap: Record<ActionSoundCategory, SoundName> = {
   back: 'ui-back',
