@@ -1,3 +1,4 @@
+import { headerIcon } from './headerIcons.ts'
 import { escapeHtml, safeColor, safeCount } from './safeMarkup.ts'
 import './busfahrer.css'
 import { minimumBusDeckCount, sharedBusRoundLength } from './busDeck.ts'
@@ -562,7 +563,7 @@ function renderGame() {
   if (!gameRoot) return
   const content = phase === 'player-intro' ? renderPlayerIntro() : phase === 'questions' ? renderQuestions() : phase === 'pyramid' ? renderPyramid() : phase === 'summary' ? renderSummary() : phase === 'final' ? renderSummary(true) : renderBus()
   gameRoot.innerHTML = `<div class="busfahrer-shell"><header class="busfahrer-header">
-    <button class="back-button bus-back blobba-nav-action ipad-pwa-header-button" type="button" data-action="back">Beenden</button><div><p>BLOBBA präsentiert</p><h1 class="busfahrer-game-title"><span>BLOBB-</span><span>FAHRER</span></h1></div>
+    <button class="back-button bus-back blobba-nav-action ipad-pwa-header-button header-icon-button" type="button" data-action="back" aria-label="Beenden" title="Beenden">${headerIcon('exit')}</button><div><p>BLOBBA präsentiert</p><h1 class="busfahrer-game-title"><span>BLOBB-</span><span>FAHRER</span></h1></div>
     <button class="restart-button blobba-nav-action ipad-pwa-header-button" type="button" data-action="restart">Neu starten</button></header>
     <p class="responsibility-note">Trink verantwortungsvoll. Dieses Spiel ist nur für Erwachsene.</p><div class="game-stage">${content}${phase === 'bus' ? busUsedCardsMarkup() : ''}${currentPlayerFooterMarkup()}${landscapePyramidSidebarMarkup()}</div></div>`
   gameRoot.querySelector('.responsibility-note')?.remove()

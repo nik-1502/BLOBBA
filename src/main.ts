@@ -47,6 +47,8 @@ import './player-reorder.css'
 import './aurora-theme.css'
 import './aurora-landscape.css'
 import './tv.css'
+import './header-icons.css'
+import { headerIcon } from './headerIcons.ts'
 import { installTvNavigation, isTvBrowser } from './tvNavigation.ts'
 import { installAppUpdates } from './appUpdates.ts'
 import { installAuroraFeedback } from './auroraFeedback.ts'
@@ -2510,7 +2512,7 @@ function setupShell(content: string, backTarget: string, title = 'BLOBB-FAHRER',
     ? '<div class="player-selection-bottom-spacer" aria-hidden="true"></div></div>'
     : ''
   app.innerHTML = `<main class="busfahrer-page setup-page ${pageClass}${tvGameSelection ? ' tv-game-lobby' : ''}">${fixedPlayerBackground}${zoomLayerStart}<div class="busfahrer-shell setup-shell">
-    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action" type="button" data-setup-back>← Zurück</button>${tvGameSelection ? tvLobbyTitle : isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? (pageClass.includes('primary-profile-page') ? `<h1 class="aurora-personal-heading">${title}</h1><span class="aurora-legacy-heading-space"></span>` : '<span></span>') : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
+    <header class="busfahrer-header"><button class="back-button bus-back blobba-nav-action${pageClass.includes('player-selection-page') ? ' header-icon-button' : ''}" type="button" data-setup-back aria-label="Zurück" title="Zurück">${pageClass.includes('player-selection-page') ? headerIcon('back') : '← Zurück'}</button>${tvGameSelection ? tvLobbyTitle : isGreenGameSelection ? `<div class="blobben-selection-heading"><h1>${title}</h1></div>` : useSharedStageTitle ? (pageClass.includes('primary-profile-page') ? `<h1 class="aurora-personal-heading">${title}</h1><span class="aurora-legacy-heading-space"></span>` : '<span></span>') : `<div><p>${eyebrow}</p><h1>${title}</h1></div>`}${headerEnd}</header>
     ${isGreenBlobbenSelection ? '<div class="klatschen-global-rule">Sag nicht „Trinken“ – sag „blobben“.</div>' : isGreenGameSelection ? '<div class="klatschen-global-rule busfahrer-rule-spacer" aria-hidden="true">&nbsp;</div>' : ''}
     <section class="setup-stage"><div class="setup-stack">${useSharedStageTitle && !isGreenGameSelection ? `<h1 class="setup-title">${title}</h1>` : ''}${content}</div></section>
   </div>${zoomLayerEnd}</main>`

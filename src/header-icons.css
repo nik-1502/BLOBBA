@@ -1,0 +1,36 @@
+/* Keep the established header positions, focus targets and theme surfaces.
+   Inline vectors scale independently of text and remain exactly centered. */
+.busfahrer-page .busfahrer-header > .header-icon-button {
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  line-height: 1;
+}
+.busfahrer-page .busfahrer-header > .header-icon-button > .header-nav-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: inherit;
+  pointer-events: none;
+}
+@media (orientation: landscape) {
+  .busfahrer-page .busfahrer-header > .header-icon-button > .header-nav-icon {
+    width: clamp(24px, 6.5vh, 32px);
+    height: clamp(24px, 6.5vh, 32px);
+  }
+  html[data-tv=true] .busfahrer-page .busfahrer-header > .header-icon-button > .header-nav-icon {
+    width: clamp(30px, 4.6vh, 48px);
+    height: clamp(30px, 4.6vh, 48px);
+  }
+}
+
+/* Text-free controls must not collapse to their SVG's intrinsic width in
+   landscape. Match the two side actions without shifting the title. */
+@media (orientation: landscape) {
+  html:not([data-tv=true]) .busfahrer-page:is(#klatschen-game,.player-selection-page) .busfahrer-header > .header-icon-button {
+    width: 88px !important;
+    min-width: 88px !important;
+    max-width: 88px !important;
+  }
+}
