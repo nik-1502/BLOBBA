@@ -2041,3 +2041,23 @@ html[data-theme-choice='aurora'][data-theme='neon'] #klatschen-game .klatschen-d
   html[data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions {grid-area:action;align-self:start;margin:5px 0 0;}
   html[data-theme-choice='aurora'][data-theme='neon'] #busfahrer-game .player-turn-screen .player-turn-actions .game-button {height:44px;min-height:44px;font-size:1.04rem;}
 }
+
+/* Phone home: the mascot and both top navigation buttons share one
+   safe-area baseline. Size the stacked brand from its content so moving
+   Octi upward also moves the search and game tiles, not just its artwork. */
+@media (max-width:620px) and (orientation:portrait) {
+  html[data-theme-choice='aurora'][data-theme='neon'] #app > .home-page,
+  html[data-theme-choice='aurora'][data-theme='neon'].is-standalone #app > .home-page {
+    --aurora-mobile-header-top:calc(35px + env(safe-area-inset-top,0px));
+    padding-top:var(--aurora-mobile-header-top);
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .home-page .home-profile-button {
+    top:var(--aurora-mobile-header-top);
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .home-page .hero-header {
+    height:auto;min-height:0;justify-content:flex-start;flex:0 0 auto;
+  }
+  html[data-theme-choice='aurora'][data-theme='neon'] .home-page .aurora-brand {
+    height:auto;min-height:0;justify-content:flex-start;
+  }
+}
